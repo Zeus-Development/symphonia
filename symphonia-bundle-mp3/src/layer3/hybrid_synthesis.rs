@@ -325,6 +325,10 @@ pub(super) fn hybrid_synthesis(
                 .try_into()
                 .expect("slice is exactly 18 elements");
 
+            // A transitional long block sent with the mixed block flag set transforms its two
+            // lowest sub-bands using the normal window (ISO/IEC 11172-3 2.4.2.7).
+            let window = if sb < 2 && channel.long_is_mixed { &IMDCT_WINDOWS[0] } else { window };
+
             // Perform the 36-point on the entire sub-band.
             imdct36::imdct36(sub_band, window, &mut overlap[sb]);
         }
@@ -493,7 +497,9 @@ pub fn frequency_inversion(samples: &mut [f32; 576]) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockType, GranuleChannel, IMDCT_WINDOWS, antialias, imdct12_win};
+    use super::{
+        BlockType, GranuleChannel, IMDCT_WINDOWS, antialias, hybrid_synthesis, imdct12_win, imdct36,
+    };
     use std::f64;
 
     fn antialias_inputs(rzero: usize) -> [(&'static str, [f32; 576]); 3] {
@@ -634,6 +640,40 @@ mod tests {
                 (actual - expected).abs() < 1e-6,
                 "sample {i}: expected {expected}, got {actual}"
             );
+        }
+    }
+
+    // A transitional long block sent with the mixed block flag set transforms its two lowest
+    // sub-bands with the normal window and the others with its own (ISO/IEC 11172-3 2.4.2.7).
+    #[test]
+    fn hybrid_synthesis_mixed_transitional_blocks() {
+        for own in [1, 3] {
+            for long_is_mixed in [false, true] {
+                let block_type = if own == 1 { BlockType::Start } else { BlockType::End };
+                let context = format!("{block_type:?}, mixed={long_is_mixed}");
+                let channel =
+                    GranuleChannel { block_type, long_is_mixed, rzero: 576, ..Default::default() };
+
+                let mut samples = [0.0; 576];
+                for (i, sample) in samples.iter_mut().enumerate() {
+                    *sample = ((37 * i + 11) % 101) as f32 / 50.0 - 1.0;
+                }
+                let input = samples;
+                let mut overlap = [[0.0; 18]; 32];
+                hybrid_synthesis(&channel, &mut overlap, &mut samples);
+
+                for sb in 0..32 {
+                    let window = if sb < 2 && long_is_mixed { 0 } else { own };
+                    let mut expected: [f32; 18] =
+                        input[18 * sb..18 * sb + 18].try_into().expect("a sub-band is 18 samples");
+                    let mut expected_overlap = [0.0; 18];
+                    imdct36::imdct36(&mut expected, &IMDCT_WINDOWS[window], &mut expected_overlap);
+
+                    let context = format!("{context}, sub-band {sb}");
+                    assert_eq!(&samples[18 * sb..18 * sb + 18], &expected, "{context}");
+                    assert_eq!(overlap[sb], expected_overlap, "{context}");
+                }
+            }
         }
     }
 

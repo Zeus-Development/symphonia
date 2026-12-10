@@ -162,6 +162,10 @@ struct GranuleChannel {
     scalefac_compress: u16,
     /// Indicates the block type (type of window) for the channel in the granule.
     block_type: BlockType,
+    /// Indicates if a transitional long block (`BlockType::Start` or `BlockType::End`) was sent
+    /// with `mixed_block_flag` set. If so, its two lowest sub-bands are transformed using the
+    /// normal (long) window, and the remaining 30 with the window of its block type.
+    long_is_mixed: bool,
     /// Gain factors for region[0..3] in big_values. Each gain factor has a maximum value of 7
     /// (3 bits).
     subblock_gain: [u8; 3],
@@ -212,6 +216,7 @@ impl Default for GranuleChannel {
             global_gain: 0,
             scalefac_compress: 0,
             block_type: BlockType::Long,
+            long_is_mixed: false,
             subblock_gain: [0; 3],
             table_select: [0; 3],
             region1_start: 0,

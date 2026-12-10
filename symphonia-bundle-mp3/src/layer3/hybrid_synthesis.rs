@@ -216,6 +216,8 @@ pub(super) fn reorder(header: &FrameHeader, channel: &mut GranuleChannel, buf: &
 
 /// Applies the anti-aliasing filter to sub-bands that are not part of short blocks.
 pub(super) fn antialias(channel: &mut GranuleChannel, samples: &mut [f32; 576]) {
+    // VIPER-PATCH(mp3-mixed-antialias-short-bands): upstream #613, from here to the butterfly
+    // loop's bound, and the antialias tests.
     if channel.rzero == 0 {
         return;
     }
@@ -325,8 +327,9 @@ pub(super) fn hybrid_synthesis(
                 .try_into()
                 .expect("slice is exactly 18 elements");
 
-            // A transitional long block sent with the mixed block flag set transforms its two
-            // lowest sub-bands using the normal window (ISO/IEC 11172-3 2.4.2.7).
+            // VIPER-PATCH(mp3-mixed-transitional-window): a transitional long block sent with the
+            // mixed block flag set transforms its two lowest sub-bands using the normal window
+            // (ISO/IEC 11172-3 2.4.2.7).
             let window = if sb < 2 && channel.long_is_mixed { &IMDCT_WINDOWS[0] } else { window };
 
             // Perform the 36-point on the entire sub-band.
@@ -643,8 +646,9 @@ mod tests {
         }
     }
 
-    // A transitional long block sent with the mixed block flag set transforms its two lowest
-    // sub-bands with the normal window and the others with its own (ISO/IEC 11172-3 2.4.2.7).
+    // VIPER-PATCH(mp3-mixed-transitional-window): a transitional long block sent with the mixed
+    // block flag set transforms its two lowest sub-bands with the normal window and the others
+    // with its own (ISO/IEC 11172-3 2.4.2.7).
     #[test]
     fn hybrid_synthesis_mixed_transitional_blocks() {
         for own in [1, 3] {

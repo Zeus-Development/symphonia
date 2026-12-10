@@ -499,6 +499,9 @@ pub(super) fn stereo(
         _ => return Ok(()),
     };
 
+    // VIPER-PATCH(mp3-joint-stereo-block-types): upstream #557, the channels' block types may
+    // differ (a block type check returning a decode error was removed here).
+
     // Split the sample buffer into two channels.
     let (ch0, ch1) = {
         let (ch0, ch1) = match ch.split_first_mut() {

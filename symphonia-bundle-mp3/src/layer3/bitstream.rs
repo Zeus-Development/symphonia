@@ -75,6 +75,7 @@ fn read_granule_channel_side_info<B: ReadBitsLtr>(
 
     let window_switching = bs.read_bool()?;
 
+    // VIPER-PATCH(mp3-mixed-transitional-window)
     channel.long_is_mixed = false;
 
     if window_switching {
@@ -91,6 +92,7 @@ fn read_granule_channel_side_info<B: ReadBitsLtr>(
             _ => unreachable!(),
         };
 
+        // VIPER-PATCH(mp3-mixed-transitional-window)
         // The mixed block flag also applies to the transitional long blocks (ISO/IEC 11172-3
         // 2.4.2.7): their two lowest sub-bands are transformed using the normal window.
         channel.long_is_mixed = is_mixed && block_type_enc != 0b10;

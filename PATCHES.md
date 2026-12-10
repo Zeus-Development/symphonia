@@ -27,12 +27,19 @@ Branch: viper/symphonia-0.6.1
   marker. Viper's gate step `symphonia-fork` fails when the marker ids in
   the pinned commit differ from the ledger ids, or when a changed file
   carries no marker.
-- **Fixes reported upstream.** Each patch is a fix of Viper's own for a
-  defect reported upstream, and its ledger row names the report. A patch
-  is dropped when a crates.io release has its fix (or upstream's own fix of
-  the same defect): the next branch, `viper/symphonia-<version>`, starts
-  from that release's tag with only the patches still needed, and the fork
-  goes with the last of them.
+- **Upstream fixes, or fixes reported upstream.** Each patch is either
+  upstream's own fix, merged on upstream's `main` after the base release and
+  cherry-picked here with `git cherry-pick -x` (its ledger row names the
+  upstream pull request and commit), or a fix of Viper's own for a defect
+  reported upstream (its ledger row names the report). A patch is dropped
+  when a crates.io release has its fix (or upstream's own fix of the same
+  defect): the next branch, `viper/symphonia-<version>`, starts from that
+  release's tag with only the patches still needed, and the fork goes with
+  the last of them.
+- **One crate per patch, no API change.** Each patch stays inside the crate
+  its row names and changes none of that crate's public items, so a
+  crates.io build of that crate still builds against the fork's other
+  crates.
 - **Licences.** Symphonia is MPL-2.0 (`LICENSE`). The patched files keep
   their notices and stay available under MPL-2.0 here; the licence file is
   unchanged.
@@ -43,3 +50,7 @@ Branch: viper/symphonia-0.6.1
 |---|---|---|---|
 | floor1-x-list-unique | symphonia-codec-vorbis, `src/floor.rs` | The floor1 setup's uniqueness check counts the two implicit x elements (0 and `1 << rangebits`), so a repeat of one is a decode error rather than a division by zero in `render_line` during decode (Vorbis I, 7.2.2) | https://github.com/pdeljanov/Symphonia/issues/658 |
 | codeword-length-max | symphonia-codec-vorbis, `src/codebook.rs` | `synthesize_codewords` returns a decode error for a codeword length above 32, where it asserted in debug builds and indexed past its 33-entry table in release builds | https://github.com/pdeljanov/Symphonia/issues/659 |
+| mp3-mixed-long-band-requantize | symphonia-bundle-mp3, `src/layer3/requantize.rs` | A mixed short block's requantization covers its last long scale factor band too (`bands[..=switch]`), where its Huffman values reached the synthesis unscaled | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/571, commit aac1b10c11adb0caed559f1e1320766c7a6ef967 |
+| mp3-joint-stereo-block-types | symphonia-bundle-mp3, `src/layer3/stereo.rs` | Joint stereo decodes a granule whose two channels have different block types, where it was a decode error (ISO/IEC 11172-3 signals the block type per channel) | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/557, commit 675ceb0a614301b2370079a2bab7419650c976a0 |
+| mp3-mixed-antialias-short-bands | symphonia-bundle-mp3, `src/layer3/hybrid_synthesis.rs` | Antialiasing of a mixed short block no longer lowers `rzero` to its two long sub-bands, which made the synthesis treat every short sub-band as zero | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/613, commit 512451e5b6bd9ed3d558b2876bd18106c5e48ac8 |
+| mp3-mixed-transitional-window | symphonia-bundle-mp3, `src/layer3/mod.rs`, `src/layer3/bitstream.rs`, `src/layer3/hybrid_synthesis.rs` | A start or stop block sent with `mixed_block_flag` set transforms its two lowest sub-bands with the normal window (ISO/IEC 11172-3 2.4.2.7), where they took the start or stop window | REPORT-PENDING |

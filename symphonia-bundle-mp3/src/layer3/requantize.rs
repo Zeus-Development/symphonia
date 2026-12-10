@@ -371,6 +371,7 @@ pub(super) fn requantize(header: &FrameHeader, channel: &GranuleChannel, buf: &m
             let bands = SFB_MIXED_BANDS[header.sample_rate_idx];
             let switch = SFB_MIXED_SWITCH_POINT[header.sample_rate_idx];
 
+            // VIPER-PATCH(mp3-mixed-long-band-requantize): upstream #571, the last long band too.
             requantize_long(channel, &bands[..=switch], buf);
             requantize_short(channel, &bands[switch..], switch, buf);
         }

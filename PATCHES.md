@@ -11,7 +11,7 @@ This file is the canonical ledger of those patches. Viper's own record of
 the fork (how the pin moves, the gate step that checks it, the cargo-deny
 source and the licence obligations) is its ADR 0079, "Media decoding".
 
-Base: ee35874 (tag `v0.6.1`)
+Base: ee35874b571a35a9a6e15d3bc9a3aaf8f11fbeee
 Branch: viper/symphonia-0.6.1
 
 ## Rules

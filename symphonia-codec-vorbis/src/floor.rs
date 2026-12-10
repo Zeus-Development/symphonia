@@ -520,7 +520,8 @@ impl Floor1 {
         floor1_x_list.push(0);
         floor1_x_list.push(1 << rangebits);
 
-        // The two implicit elements count toward uniqueness too (Vorbis I, 7.2.2).
+        // VIPER-PATCH(floor1-x-list-unique): the two implicit elements count toward uniqueness
+        // too (Vorbis I, 7.2.2), or a repeat of one divides by zero in render_line.
         floor1_x_list_unique.insert(0);
         floor1_x_list_unique.insert(1 << rangebits);
 

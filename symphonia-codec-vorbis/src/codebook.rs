@@ -132,8 +132,10 @@ fn synthesize_codewords(code_lens: &[u8]) -> Result<Vec<u32>> {
     let mut next_codeword = [0u32; 33];
 
     for &len in code_lens.iter() {
-        // This should always be true.
-        debug_assert!(len <= 32);
+        // A codeword is at most 32 bits long; an ordered codebook's lengths can climb past it.
+        if len > 32 {
+            return decode_error("vorbis: codeword length above 32");
+        }
 
         // Zero length codewords are invalid and ignored.
         if len == 0 {
@@ -418,6 +420,12 @@ impl VorbisCodebook {
 #[cfg(test)]
 mod tests {
     use super::{ilog, lookup1_values, synthesize_codewords};
+
+    #[test]
+    fn verify_codeword_length_above_32_is_an_error() {
+        assert!(synthesize_codewords(&[33]).is_err());
+        assert!(synthesize_codewords(&[1, 1]).is_ok());
+    }
 
     #[test]
     fn verify_ilog() {

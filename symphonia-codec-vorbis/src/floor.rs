@@ -520,6 +520,10 @@ impl Floor1 {
         floor1_x_list.push(0);
         floor1_x_list.push(1 << rangebits);
 
+        // The two implicit elements count toward uniqueness too (Vorbis I, 7.2.2).
+        floor1_x_list_unique.insert(0);
+        floor1_x_list_unique.insert(1 << rangebits);
+
         for &class_idx in &floor1_partition_class_list[..floor1_partitions] {
             let class = &floor1_classes[class_idx as usize];
 

@@ -167,14 +167,18 @@ impl Residue {
         // large vector. This vector is in the scratch-pad buffer and can now be de-interleaved
         // into the channel buffers.
         if self.setup.residue_type == 2 {
-            self.deinterleave_2(residue_channels, channels);
+            self.deinterleave_2(residue_channels, channels)?;
         }
 
         Ok(())
     }
 
     /// Deinterleave samples from the type 2 format buffer into channel buffers.
-    fn deinterleave_2(&mut self, residue_channels: &BitSet256, channels: &mut [DspChannel]) {
+    fn deinterleave_2(
+        &mut self,
+        residue_channels: &BitSet256,
+        channels: &mut [DspChannel],
+    ) -> Result<()> {
         match residue_channels.count() {
             2 => {
                 // Two channel deinterleave.
@@ -188,7 +192,14 @@ impl Residue {
                     // Get references to the channels. MORPH-PATCH(vorbis-deinterleave-chrome):
                     // the second split takes the second channel's absolute index, as Chrome 158
                     // decodes it (Viper's vorbis-type2-pair-deinterleave reverted).
-                    let (a, b) = channels.split_at_mut(ch0).1.split_at_mut(ch1);
+                    let rest = channels.split_at_mut(ch0).1;
+                    // MORPH-PATCH(vorbis-no-panic): a second channel past the end of `rest`
+                    // (channels 1 and 2 of three) is a decode error, where the split or `b[0]`
+                    // panicked.
+                    if ch1 >= rest.len() {
+                        return decode_error("vorbis: type 2 residue channel out of range");
+                    }
+                    let (a, b) = rest.split_at_mut(ch1);
 
                     (&mut a[0], &mut b[0])
                 };
@@ -217,6 +228,8 @@ impl Residue {
                 }
             }
         }
+
+        Ok(())
     }
 
     fn read_residue_inner_type_2(
@@ -545,4 +558,48 @@ fn read_residue_partition_format1(
     }
 
     Ok(())
+}
+
+// MORPH-PATCH(vorbis-no-panic)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn residue_type_2() -> Residue {
+        let setup = ResidueSetup {
+            residue_type: 2,
+            residue_begin: 0,
+            residue_end: 0,
+            residue_partition_size: 1,
+            residue_classifications: 1,
+            residue_classbook: 0,
+            residue_vq_class: Vec::new(),
+            residue_max_pass: 0,
+        };
+        Residue { setup, part_classes: Vec::new(), type2_buf: (0..64).map(|i| i as f32).collect() }
+    }
+
+    fn pair(a: usize, b: usize) -> BitSet256 {
+        let mut set: BitSet256 = Default::default();
+        set.set(a);
+        set.set(b);
+        set
+    }
+
+    #[test]
+    fn verify_deinterleave_2_past_the_last_channel_is_an_error() {
+        // Three channels, the type 2 residue holding channels 1 and 2.
+        let mut channels: Vec<DspChannel> = (0..3).map(|_| DspChannel::new(6, 6)).collect();
+        assert!(residue_type_2().deinterleave_2(&pair(1, 2), &mut channels).is_err());
+    }
+
+    #[test]
+    fn verify_deinterleave_2_keeps_the_absolute_second_index() {
+        // Four channels, the type 2 residue holding channels 1 and 2: the second goes to channel 3.
+        let mut channels: Vec<DspChannel> = (0..4).map(|_| DspChannel::new(6, 6)).collect();
+        residue_type_2().deinterleave_2(&pair(1, 2), &mut channels).unwrap();
+        assert_eq!(&channels[1].residue[..4], &[0.0, 2.0, 4.0, 6.0]);
+        assert!(channels[2].residue.iter().all(|&s| s == 0.0));
+        assert_eq!(&channels[3].residue[..4], &[1.0, 3.0, 5.0, 7.0]);
+    }
 }

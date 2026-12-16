@@ -54,3 +54,19 @@ Branch: viper/symphonia-0.6.1
 | mp3-joint-stereo-block-types | symphonia-bundle-mp3, `src/layer3/stereo.rs` only (upstream #557 touches no other crate or file: 5 lines removed) | Joint stereo decodes a granule whose two channels have different block types, where it was a decode error (ISO/IEC 11172-3 signals the block type per channel) | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/557, commit 675ceb0a614301b2370079a2bab7419650c976a0 |
 | mp3-mixed-antialias-short-bands | symphonia-bundle-mp3, `src/layer3/hybrid_synthesis.rs` | Antialiasing of a mixed short block no longer lowers `rzero` to its two long sub-bands, which made the synthesis treat every short sub-band as zero | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/613, commit 512451e5b6bd9ed3d558b2876bd18106c5e48ac8 |
 | mp3-mixed-transitional-window | symphonia-bundle-mp3, `src/layer3/mod.rs`, `src/layer3/bitstream.rs`, `src/layer3/hybrid_synthesis.rs` | A start or stop block sent with `mixed_block_flag` set transforms its two lowest sub-bands with the normal window (ISO/IEC 11172-3 2.4.2.7), where they took the start or stop window | report pending: upstream forbids AI-written reports; the owner reports in their own words |
+
+## Pins
+
+Viper pins one commit of this branch at a time, each with the change that
+moved the pin:
+
+- `b9f8d3c512e266a3d2b6896c0957f55568d6e8dc`: `floor1-x-list-unique` and
+  `codeword-length-max`, with Viper's MEDIA-SYMPHONIA-UPSTREAM-1 (Viper
+  issue #5863, pull request #6063).
+- The commit that adds this section, on `ed5eac69db90`: the four `mp3-*`
+  patches, with Viper's MEDIA-MP3-DECODE-FIX-1 (Viper issue #5816, its pull
+  request stacked on #6063). Its commits: upstream's #571 as `10dc9561c5`,
+  #557 as `b9c854287d` and #613 as `18b02ea5b0` (each cherry-picked with
+  `-x`), Viper's own `mp3-mixed-transitional-window` as `424d140f86`, the
+  markers and ledger rows as `74e291da4f`, and the ledger's text as
+  `168b645e7b` and `ed5eac69db`.

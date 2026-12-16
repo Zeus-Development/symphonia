@@ -22,7 +22,10 @@ mp3 = []
 [dependencies]
 log = { workspace = true }
 lazy_static = { workspace = true }
-symphonia-core = { version = "0.6.1", path = "../symphonia-core" }
+# MORPH-PATCH(single-core-from-registry): no `path`, so a build that takes only this crate
+# from this line resolves symphonia-core through crates.io and its own [patch] rows, one
+# copy, never a second copy from this repository.
+symphonia-core = { version = "0.6.1" }
 
 [lints]
 workspace = true

@@ -70,3 +70,27 @@ moved the pin:
   `-x`), Viper's own `mp3-mixed-transitional-window` as `424d140f86`, the
   markers and ledger rows as `74e291da4f`, and the ledger's text as
   `168b645e7b` and `ed5eac69db`.
+
+## Morph's line
+
+`morph/symphonia-0.6.1-chrome` is Morph's line (morph #1800,
+MOR-MP3-CHROME-DECODE-1): this branch's commit Viper pins, plus one
+`git revert` per Chrome-surface row, each named `MORPH-PATCH(<id>)` in its
+commit message, and the manifest changes below, marked in the manifest. Morph
+builds only the crates it names in its own `[patch.crates-io]` rows from this
+line, and takes every other Symphonia crate as Viper pins it. Each move of
+Viper's pin re-cuts the line: Viper's new commit merged in, with the reverts
+kept. The rows above stay Viper's ledger, as Viper pins it; a row this line
+reverts is named in the table below.
+
+Cut on `53be8359832732781145f2c892be35eee5996d9a` (Viper's
+MEDIA-MP3-DECODE-FIX-1, Viper pull request #6076).
+
+| Id | Crate and file | What it changes | Why |
+|---|---|---|---|
+| mp3-mixed-long-band-requantize-chrome | symphonia-bundle-mp3, `src/layer3/requantize.rs` | Reverts `mp3-mixed-long-band-requantize` (upstream #571) and its marker: a mixed short block's last long scale factor band is left unscaled again | Chrome 158's measured MP3 output equals Symphonia 0.6.1 with upstream #557 only; answers Viper's register row `media:mp3-mixed-blocks-chrome-surface` |
+| mp3-mixed-antialias-short-bands-chrome | symphonia-bundle-mp3, `src/layer3/hybrid_synthesis.rs` | Reverts `mp3-mixed-antialias-short-bands` (upstream #613), its marker and its antialias tests: antialiasing of a mixed short block lowers `rzero` to its two long sub-bands again | as above |
+| mp3-mixed-transitional-window-chrome | symphonia-bundle-mp3, `src/layer3/mod.rs`, `src/layer3/bitstream.rs`, `src/layer3/hybrid_synthesis.rs` | Reverts `mp3-mixed-transitional-window` (Viper's own fix), its markers and its unit test: a mixed start or stop block transforms its two lowest sub-bands with its own window again | as above |
+| single-core-from-registry | symphonia-bundle-mp3, `Cargo.toml` | Drops `path` from the `symphonia-core` dependency | A git `[patch]` of this crate alone would take `symphonia-core` from this repository as a second copy; without `path` it resolves through crates.io and the build's own `[patch]` rows |
+
+`mp3-joint-stereo-block-types` (upstream #557) stays: Chrome 158 has it.

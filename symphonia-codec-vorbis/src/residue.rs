@@ -186,7 +186,7 @@ impl Residue {
                     let ch1 = iter.next().expect("residue_channels.count() == 2");
 
                     // Get references to the channels. The second split is relative to the
-                    // first channel.
+                    // first channel. VIPER-PATCH(vorbis-type2-pair-deinterleave)
                     let (a, b) = channels.split_at_mut(ch0).1.split_at_mut(ch1 - ch0);
 
                     (&mut a[0], &mut b[0])
@@ -275,6 +275,7 @@ impl Residue {
                         code,
                         parts_per_classword,
                         self.setup.residue_classifications as u32,
+                        // VIPER-PATCH(vorbis-residue-class-bound): upstream #592, bounded.
                         &mut self.part_classes[part_first..parts_to_read],
                     );
                 }
@@ -378,6 +379,7 @@ impl Residue {
                             code,
                             parts_per_classword,
                             self.setup.residue_classifications as u32,
+                            // VIPER-PATCH(vorbis-residue-class-bound): upstream #592, bounded.
                             &mut self.part_classes
                                 [part_first + i * parts_to_read..(i + 1) * parts_to_read],
                         );
@@ -544,6 +546,7 @@ fn read_residue_partition_format1(
     Ok(())
 }
 
+// VIPER-PATCH(vorbis-type2-pair-deinterleave)
 #[cfg(test)]
 mod tests {
     use super::*;

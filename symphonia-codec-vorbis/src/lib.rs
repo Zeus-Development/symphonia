@@ -249,6 +249,8 @@ impl VorbisDecoder {
 
         // Section 4.3.5 - Inverse Coupling
 
+        // VIPER-PATCH(vorbis-coupling-order): upstream #604, the steps run from the last to the
+        // first.
         for coupling in mapping.couplings.iter().rev() {
             debug_assert!(coupling.magnitude_ch != coupling.angle_ch);
 

@@ -27,12 +27,19 @@ Branch: viper/symphonia-0.6.1
   marker. Viper's gate step `symphonia-fork` fails when the marker ids in
   the pinned commit differ from the ledger ids, or when a changed file
   carries no marker.
-- **Fixes reported upstream.** Each patch is a fix of Viper's own for a
-  defect reported upstream, and its ledger row names the report. A patch
-  is dropped when a crates.io release has its fix (or upstream's own fix of
-  the same defect): the next branch, `viper/symphonia-<version>`, starts
-  from that release's tag with only the patches still needed, and the fork
-  goes with the last of them.
+- **Upstream fixes, or fixes reported upstream.** Each patch is either
+  upstream's own fix, merged on upstream's `main` after the base release and
+  cherry-picked here with `git cherry-pick -x` (its ledger row names the
+  upstream pull request and commit), or a fix of Viper's own for a defect
+  reported upstream (its ledger row names the report). A patch is dropped
+  when a crates.io release has its fix (or upstream's own fix of the same
+  defect): the next branch, `viper/symphonia-<version>`, starts from that
+  release's tag with only the patches still needed, and the fork goes with
+  the last of them.
+- **One crate per patch, no API change.** Each patch stays inside the crate
+  its row names and changes none of that crate's public items, so a
+  crates.io build of that crate still builds against the fork's other
+  crates.
 - **Licences.** Symphonia is MPL-2.0 (`LICENSE`). The patched files keep
   their notices and stay available under MPL-2.0 here; the licence file is
   unchanged.
@@ -43,3 +50,6 @@ Branch: viper/symphonia-0.6.1
 |---|---|---|---|
 | floor1-x-list-unique | symphonia-codec-vorbis, `src/floor.rs` | The floor1 setup's uniqueness check counts the two implicit x elements (0 and `1 << rangebits`), so a repeat of one is a decode error rather than a division by zero in `render_line` during decode (Vorbis I, 7.2.2) | https://github.com/pdeljanov/Symphonia/issues/658 |
 | codeword-length-max | symphonia-codec-vorbis, `src/codebook.rs` | `synthesize_codewords` returns a decode error for a codeword length above 32, where it asserted in debug builds and indexed past its 33-entry table in release builds | https://github.com/pdeljanov/Symphonia/issues/659 |
+| vorbis-coupling-order | symphonia-codec-vorbis, `src/lib.rs` | Inverse coupling runs from the last coupling step to the first (Vorbis I, 4.3.5), where it ran first to last and garbled a channel that is in more than one step, as libvorbis's 5.1 below quality 5 couples FL/FC, BL/BR, FL/FR, then FL/BL | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/604, commit 0eac4c55c1eda8844f9ae70dddade05ebecdcfe4 |
+| vorbis-residue-class-bound | symphonia-codec-vorbis, `src/residue.rs` | A residue's partition classes are decoded into a slice bounded at the channel's own partitions, where a channel's last classword overwrote the next channel's first classes (libvorbis's 3, 4, 5, 7 and 8 channels below quality 6). Only this file's half of upstream's change: its `symphonia-common` half (more than 8 channels as discrete channels) is not taken | upstream's own fix, `src/residue.rs` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
+| vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |

@@ -73,3 +73,10 @@ moved the pin:
   `-x`), Viper's own `mp3-mixed-transitional-window` as `424d140f86`, the
   markers and ledger rows as `74e291da4f`, and the ledger's text as
   `168b645e7b` and `ed5eac69db`.
+- The commit that adds this entry, on `86de1cb424`: the three `vorbis-*`
+  patches, with Viper's MEDIA-VORBIS-MULTICHANNEL-FIX-1 (Viper issue #5817,
+  its pull request stacked on MEDIA-MP3-DECODE-FIX-1's). Its commits:
+  upstream's #604 as `c91c273b78`, the `src/residue.rs` half of #592 as
+  `607f108ea1` (each cherry-picked, upstream's commit named in the message),
+  Viper's own `vorbis-type2-pair-deinterleave` as `c252f2792f`, and the
+  markers and ledger rows as `86de1cb424`.

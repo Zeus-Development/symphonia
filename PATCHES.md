@@ -53,3 +53,15 @@ Branch: viper/symphonia-0.6.1
 | vorbis-coupling-order | symphonia-codec-vorbis, `src/lib.rs` | Inverse coupling runs from the last coupling step to the first (Vorbis I, 4.3.5), where it ran first to last and garbled a channel that is in more than one step, as libvorbis's 5.1 below quality 5 couples FL/FR, BL/BR, FL/FC, then FL/BL | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/604, commit 0eac4c55c1eda8844f9ae70dddade05ebecdcfe4 |
 | vorbis-residue-class-bound | symphonia-codec-vorbis, `src/residue.rs` | A residue's partition classes are decoded into a slice bounded at the channel's own partitions, where a channel's last classword overwrote the next channel's first classes (libvorbis's 3, 4, 5, 7 and 8 channels below quality 6). Only this file's half of upstream's change: its `symphonia-common` half (more than 8 channels as discrete channels) is not taken | upstream's own fix, `src/residue.rs` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
 | vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |
+
+## Morph's line (scratch)
+
+`scratch/1913-vorbis` is Morph's kit line for MOR-VORBIS-CHROME-DECODE-1
+(morph #1913): `scratch/5817-vorbis` plus one `git revert` per Chrome-surface
+row, each marked `MORPH-PATCH(<id>)`. Morph's own line,
+`morph/symphonia-0.6.1-chrome`, is cut the same way on Viper's fork line tip.
+
+| Id | Crate and file | What it changes | Why |
+|---|---|---|---|
+| vorbis-coupling-order-chrome | symphonia-codec-vorbis, `src/lib.rs` | Reverts `vorbis-coupling-order` (upstream #604): inverse coupling runs from the first step to the last | Chrome 158's measured output on 6-channel Vorbis below quality 5 equals Symphonia 0.6.1 with #592 and without #604; answers Viper's register row `media:vorbis-coupling-order-chrome-surface` |
+| single-core-from-registry | symphonia-codec-vorbis, `Cargo.toml` | Drops `path` from the `symphonia-core` and `symphonia-common` dependencies | A git `[patch]` of this crate alone would take those two from this repository as second copies; without `path` they resolve through crates.io and the build's own `[patch]` rows |

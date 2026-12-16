@@ -15,8 +15,11 @@ version.workspace = true
 
 [dependencies]
 log = { workspace = true }
-symphonia-core = { version = "0.6.1", path = "../symphonia-core" }
-symphonia-common = { version = "0.6.1", path = "../symphonia-common" }
+# MORPH-PATCH(single-core-from-registry): no `path`, so a build that takes only this crate
+# from this line resolves symphonia-core and symphonia-common through crates.io and its own
+# [patch] rows, one copy each, never a second copy from this repository.
+symphonia-core = { version = "0.6.1" }
+symphonia-common = { version = "0.6.1" }
 
 [lints]
 workspace = true

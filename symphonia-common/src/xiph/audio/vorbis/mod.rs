@@ -11,6 +11,7 @@ use symphonia_core::errors::{Result, decode_error};
 /// Get the mapping 0 channel listing for the given number of channels.
 pub fn vorbis_channels_to_channels(num_channels: u8) -> Option<Channels> {
     let positions = match num_channels {
+        // VIPER-PATCH(vorbis-discrete-channels): upstream #592, no channels.
         0 => return None,
         1 => Position::FRONT_LEFT,
         2 => Position::FRONT_LEFT | Position::FRONT_RIGHT,
@@ -55,6 +56,7 @@ pub fn vorbis_channels_to_channels(num_channels: u8) -> Option<Channels> {
                 | Position::REAR_RIGHT
                 | Position::LFE1
         }
+        // VIPER-PATCH(vorbis-discrete-channels): upstream #592, more than 8 are discrete.
         _ => return Some(Channels::Discrete(u16::from(num_channels))),
     };
 

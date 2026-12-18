@@ -84,7 +84,7 @@ moved the pin:
 ## Morph's line
 
 `morph/symphonia-0.6.1-chrome` is Morph's line (morph #1800,
-MOR-MP3-CHROME-DECODE-1): this branch's commit Viper pins, plus one
+MOR-MP3-CHROME-DECODE-1, and morph #1913, MOR-VORBIS-CHROME-DECODE-1): this branch's commit Viper pins, plus one
 `git revert` per Chrome-surface row, each named `MORPH-PATCH(<id>)` in its
 commit message, and the manifest changes below, marked in the manifest. Morph
 builds only the crates it names in its own `[patch.crates-io]` rows from this
@@ -106,7 +106,11 @@ kept: it changes only `symphonia-codec-vorbis` and this ledger, so
 | mp3-mixed-long-band-requantize-chrome | symphonia-bundle-mp3, `src/layer3/requantize.rs` | Reverts `mp3-mixed-long-band-requantize` (upstream #571) and its marker: a mixed short block's last long scale factor band is left unscaled again | Chrome 158's measured MP3 output equals Symphonia 0.6.1 with upstream #557 only; answers Viper's register row `media:mp3-mixed-blocks-chrome-surface` |
 | mp3-mixed-antialias-short-bands-chrome | symphonia-bundle-mp3, `src/layer3/hybrid_synthesis.rs` | Reverts `mp3-mixed-antialias-short-bands` (upstream #613), its marker and its antialias tests: antialiasing of a mixed short block lowers `rzero` to its two long sub-bands again | as above |
 | mp3-mixed-transitional-window-chrome | symphonia-bundle-mp3, `src/layer3/mod.rs`, `src/layer3/bitstream.rs`, `src/layer3/hybrid_synthesis.rs` | Reverts `mp3-mixed-transitional-window` (Viper's own fix), its markers and its unit test: a mixed start or stop block transforms its two lowest sub-bands with its own window again | as above |
-| single-core-from-registry | symphonia-bundle-mp3, `Cargo.toml` | Drops `path` from the `symphonia-core` dependency | A git `[patch]` of this crate alone would take `symphonia-core` from this repository as a second copy; without `path` it resolves through crates.io and the build's own `[patch]` rows |
+| single-core-from-registry | symphonia-bundle-mp3, `Cargo.toml`; symphonia-codec-vorbis, `Cargo.toml` | Drops `path` from bundle-mp3's `symphonia-core` dependency and from codec-vorbis's `symphonia-core` and `symphonia-common` dependencies | A git `[patch]` of one of these crates alone would take those crates from this repository as second copies; without `path` they resolve through crates.io and the build's own `[patch]` rows |
 | mp3-clamp-chrome | symphonia-bundle-mp3, `src/synthesis.rs` | Clamps every decoded sample to [-1, 1] where the polyphase synthesis writes it, the decoder's last step before the gapless trim and any resampling (the synthesis serves all three layers; Morph builds only `mp3`) | Chrome 158's MP3 decode path clamps there, on `decodeAudioData` and on the media element alike, while its Vorbis, Opus, AAC and float WAV keep samples past full scale (morph #1916, MOR-AUDIO-DECODE-CHROME-OUTPUT-1, step 0). No Viper register row: Viper's Basic keeps the decoder's samples, and the clamp is Morph's (the architect's rulings on morph #1916) |
+| vorbis-coupling-order-chrome | symphonia-codec-vorbis, `src/lib.rs` | Reverts `vorbis-coupling-order` (upstream #604) and its marker: inverse coupling runs from the first step to the last again | Chrome 158's measured output on 6-channel Vorbis below quality 5 equals Symphonia 0.6.1 with #592 and without #604 (morph #1913); answers Viper's register row `media:vorbis-coupling-order-chrome-surface` |
+| vorbis-deinterleave-chrome | symphonia-codec-vorbis, `src/residue.rs` | Reverts `vorbis-type2-pair-deinterleave` (Viper's own fix), its marker and its unit test: a two-channel type 2 residue whose first channel is not channel 0 takes the second channel's absolute index again, so 4 channels with channels 1 and 2 there fill channel 3 | Chrome 158's measured output on a hand-built 4-channel stream of that layout equals Symphonia 0.6.1 without the fix (morph #1913); answers Viper's register row `media:vorbis-deinterleave-chrome-surface` |
+| vorbis-no-panic | symphonia-codec-vorbis, `src/residue.rs` | Where that index falls past the last channel (channels 1 and 2 of three), the packet is a decode error instead of a panic, with two unit tests; nothing that did not panic changes | Chrome 158's renderer crashes on such a 3-channel stream (morph #1913); Morph never panics and rejects it with `EncodingError` |
 
-`mp3-joint-stereo-block-types` (upstream #557) stays: Chrome 158 has it.
+`mp3-joint-stereo-block-types` (upstream #557) stays: Chrome 158 has it. So does
+`vorbis-residue-class-bound` (the residue half of upstream #592).

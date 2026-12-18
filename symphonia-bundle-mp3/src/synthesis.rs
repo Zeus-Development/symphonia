@@ -326,6 +326,14 @@ pub fn synthesis(state: &mut SynthesisState, n_frames: usize, in_samples: &[f32]
         let offset = b << 5;
         out[offset..offset + 32].copy_from_slice(&o_vec);
 
+        // MORPH-PATCH(mp3-clamp-chrome): each sample clamped to [-1, 1], as Chrome 158's MP3
+        // decode path gives them, before any resampling, on decodeAudioData and on the media
+        // element alike; its other codecs keep samples past full scale (morph #1916). Clamped
+        // where it was just written, the cheapest place the bench found (+1.1% instructions).
+        for sample in &mut out[offset..offset + 32] {
+            *sample = sample.clamp(-1.0, 1.0);
+        }
+
         // Shift the v_vec FIFO. The value v_front is the index of the 64 sample slot in v_vec
         // that will be overwritten next iteration. Conversely, that makes it the front of the
         // FIFO for the purpose of building u_vec. We would like to overwrite the oldest slot,

@@ -185,8 +185,9 @@ impl Residue {
                     let ch0 = iter.next().expect("residue_channels.count() == 2");
                     let ch1 = iter.next().expect("residue_channels.count() == 2");
 
-                    // Get references to the channels.
-                    let (a, b) = channels.split_at_mut(ch0).1.split_at_mut(ch1);
+                    // Get references to the channels. The second split is relative to the
+                    // first channel. VIPER-PATCH(vorbis-type2-pair-deinterleave)
+                    let (a, b) = channels.split_at_mut(ch0).1.split_at_mut(ch1 - ch0);
 
                     (&mut a[0], &mut b[0])
                 };
@@ -274,7 +275,8 @@ impl Residue {
                         code,
                         parts_per_classword,
                         self.setup.residue_classifications as u32,
-                        &mut self.part_classes[part_first..],
+                        // VIPER-PATCH(vorbis-residue-class-bound): upstream #592, bounded.
+                        &mut self.part_classes[part_first..parts_to_read],
                     );
                 }
 
@@ -377,7 +379,9 @@ impl Residue {
                             code,
                             parts_per_classword,
                             self.setup.residue_classifications as u32,
-                            &mut self.part_classes[part_first + i * parts_to_read..],
+                            // VIPER-PATCH(vorbis-residue-class-bound): upstream #592, bounded.
+                            &mut self.part_classes
+                                [part_first + i * parts_to_read..(i + 1) * parts_to_read],
                         );
                     }
                 }
@@ -540,4 +544,43 @@ fn read_residue_partition_format1(
     }
 
     Ok(())
+}
+
+// VIPER-PATCH(vorbis-type2-pair-deinterleave)
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn residue_type_2() -> Residue {
+        let setup = ResidueSetup {
+            residue_type: 2,
+            residue_begin: 0,
+            residue_end: 0,
+            residue_partition_size: 1,
+            residue_classifications: 1,
+            residue_classbook: 0,
+            residue_vq_class: Vec::new(),
+            residue_max_pass: 0,
+        };
+        Residue { setup, part_classes: Vec::new(), type2_buf: Vec::new() }
+    }
+
+    #[test]
+    fn verify_deinterleave_2_channels_after_the_first() {
+        // Three channels, where the type 2 residue holds only channels 1 and 2 (another submap
+        // holds channel 0).
+        let mut channels: Vec<DspChannel> = (0..3).map(|_| DspChannel::new(6, 6)).collect();
+        let mut residue = residue_type_2();
+        residue.type2_buf = (0..64).map(|i| i as f32).collect();
+
+        let mut residue_channels: BitSet256 = Default::default();
+        residue_channels.set(1);
+        residue_channels.set(2);
+
+        residue.deinterleave_2(&residue_channels, &mut channels);
+
+        assert!(channels[0].residue.iter().all(|&s| s == 0.0));
+        assert_eq!(&channels[1].residue[..4], &[0.0, 2.0, 4.0, 6.0]);
+        assert_eq!(&channels[2].residue[..4], &[1.0, 3.0, 5.0, 7.0]);
+    }
 }

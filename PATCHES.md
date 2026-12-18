@@ -54,6 +54,9 @@ Branch: viper/symphonia-0.6.1
 | mp3-joint-stereo-block-types | symphonia-bundle-mp3, `src/layer3/stereo.rs` only (upstream #557 touches no other crate or file: 5 lines removed) | Joint stereo decodes a granule whose two channels have different block types, where it was a decode error (ISO/IEC 11172-3 signals the block type per channel) | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/557, commit 675ceb0a614301b2370079a2bab7419650c976a0 |
 | mp3-mixed-antialias-short-bands | symphonia-bundle-mp3, `src/layer3/hybrid_synthesis.rs` | Antialiasing of a mixed short block no longer lowers `rzero` to its two long sub-bands, which made the synthesis treat every short sub-band as zero | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/613, commit 512451e5b6bd9ed3d558b2876bd18106c5e48ac8 |
 | mp3-mixed-transitional-window | symphonia-bundle-mp3, `src/layer3/mod.rs`, `src/layer3/bitstream.rs`, `src/layer3/hybrid_synthesis.rs` | A start or stop block sent with `mixed_block_flag` set transforms its two lowest sub-bands with the normal window (ISO/IEC 11172-3 2.4.2.7), where they took the start or stop window | report pending: upstream forbids AI-written reports; the owner reports in their own words |
+| vorbis-coupling-order | symphonia-codec-vorbis, `src/lib.rs` | Inverse coupling runs from the last coupling step to the first (Vorbis I, 4.3.5), where it ran first to last and garbled a channel that is in more than one step, as libvorbis's 5.1 below quality 5 couples FL/FR, BL/BR, FL/FC, then FL/BL | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/604, commit 0eac4c55c1eda8844f9ae70dddade05ebecdcfe4 |
+| vorbis-residue-class-bound | symphonia-codec-vorbis, `src/residue.rs` | A residue's partition classes are decoded into a slice bounded at the channel's own partitions, where a channel's last classword overwrote the next channel's first classes (libvorbis's 3, 4, 5, 7 and 8 channels below quality 6). Only this file's half of upstream's change: its `symphonia-common` half (more than 8 channels as discrete channels) is not taken | upstream's own fix, `src/residue.rs` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
+| vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |
 
 ## Pins
 
@@ -70,6 +73,13 @@ moved the pin:
   `-x`), Viper's own `mp3-mixed-transitional-window` as `424d140f86`, the
   markers and ledger rows as `74e291da4f`, and the ledger's text as
   `168b645e7b` and `ed5eac69db`.
+- The commit that adds this entry, on `86de1cb424`: the three `vorbis-*`
+  patches, with Viper's MEDIA-VORBIS-MULTICHANNEL-FIX-1 (Viper issue #5817,
+  its pull request stacked on MEDIA-MP3-DECODE-FIX-1's). Its commits:
+  upstream's #604 as `c91c273b78`, the `src/residue.rs` half of #592 as
+  `607f108ea1` (each cherry-picked, upstream's commit named in the message),
+  Viper's own `vorbis-type2-pair-deinterleave` as `c252f2792f`, and the
+  markers and ledger rows as `86de1cb424`.
 
 ## Morph's line
 
@@ -85,6 +95,11 @@ reverts is named in the table below.
 
 Cut on `53be8359832732781145f2c892be35eee5996d9a` (Viper's
 MEDIA-MP3-DECODE-FIX-1, Viper pull request #6076).
+Re-cut by merging `1dbed005ebd1b3bd0b6314e2d2243b2a379bac3e` (Viper's
+MEDIA-VORBIS-MULTICHANNEL-FIX-1, Viper pull request #6086), the reverts
+kept: it changes only `symphonia-codec-vorbis` and this ledger, so
+`symphonia-bundle-mp3` and `symphonia-core` are unchanged on this line
+(morph MOR-PIN-BASE-1DBED-1).
 
 | Id | Crate and file | What it changes | Why |
 |---|---|---|---|

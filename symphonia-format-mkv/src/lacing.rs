@@ -10,7 +10,8 @@ use std::collections::{HashMap, VecDeque};
 use symphonia_core::errors::{Error, Result, decode_error};
 use symphonia_core::io::{BufReader, ReadBytes};
 
-use crate::demuxer::TrackState;
+// VIPER-PATCH(mkv-block-additions): a frame carries its block's additions.
+use crate::demuxer::{BlockAddition, TrackState};
 use crate::ebml::{read_signed_vint, read_unsigned_vint};
 use crate::segment::{MatroskaTicks, SegmentTicks, SignedTrackTicks, TrackTicks};
 
@@ -81,6 +82,8 @@ pub(crate) struct Frame {
     pub(crate) dur: TrackTicks,
     /// Frame data.
     pub(crate) data: Box<[u8]>,
+    /// VIPER-PATCH(mkv-block-additions): the BlockAdditions of the block holding the frame.
+    pub(crate) additions: Box<[BlockAddition]>,
 }
 
 /// Calculate the PTS of a block. This is the PTS of the first frame in the block.
@@ -162,7 +165,8 @@ pub(crate) fn extract_frames(
         Lacing::None => {
             let data = reader.read_boxed_slice_exact(block.len() - reader.pos() as usize)?;
             let dur = FrameDurationIter::new(block_duration, track, 1).next();
-            frames.push_back(Frame { track_num, pts, data, dur });
+            // VIPER-PATCH(mkv-block-additions): the demuxer sets the block's additions.
+            frames.push_back(Frame { track_num, pts, data, dur, additions: Box::default() });
         }
         Lacing::Xiph | Lacing::Ebml => {
             // Read number of stored sizes which is actually `number of frames` - 1
@@ -189,7 +193,8 @@ pub(crate) fn extract_frames(
                 let data = reader.read_boxed_slice_exact(frame_size as usize)?;
                 let dur = dur_it.next();
 
-                frames.push_back(Frame { track_num, pts, data, dur });
+                // VIPER-PATCH(mkv-block-additions): the demuxer sets the block's additions.
+                frames.push_back(Frame { track_num, pts, data, dur, additions: Box::default() });
 
                 // If PTS overflows, end the stream.
                 pts = match pts.checked_add_unsigned(dur) {
@@ -201,7 +206,14 @@ pub(crate) fn extract_frames(
             // Size of last frame is not provided so we read to the end of the block.
             let size = block.len() - reader.pos() as usize;
             let data = reader.read_boxed_slice_exact(size)?;
-            frames.push_back(Frame { track_num, pts, data, dur: dur_it.next() });
+            // VIPER-PATCH(mkv-block-additions): the demuxer sets the block's additions.
+            frames.push_back(Frame {
+                track_num,
+                pts,
+                data,
+                dur: dur_it.next(),
+                additions: Box::default(),
+            });
         }
         Lacing::FixedSize => {
             let num_frames = reader.read_byte()? as usize + 1;
@@ -217,7 +229,8 @@ pub(crate) fn extract_frames(
                 let data = reader.read_boxed_slice_exact(frame_size)?;
                 let dur = dur_it.next();
 
-                frames.push_back(Frame { track_num, pts, data, dur });
+                // VIPER-PATCH(mkv-block-additions): the demuxer sets the block's additions.
+                frames.push_back(Frame { track_num, pts, data, dur, additions: Box::default() });
 
                 // If PTS overflows, end the stream.
                 pts = match pts.checked_add_unsigned(dur) {

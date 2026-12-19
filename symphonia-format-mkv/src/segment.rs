@@ -22,6 +22,8 @@ use symphonia_core::meta::{
 };
 use symphonia_core::units::{Duration, Time, TimeBase, Timestamp};
 
+// VIPER-PATCH(mkv-block-additions): a block group's additions.
+use crate::demuxer::BlockAddition;
 use crate::ebml::{EbmlElement, EbmlElementHeader, EbmlError, EbmlIterator, ReadEbml, Result};
 use crate::schema::{MkvElement, MkvSchema};
 use crate::sub_fields::*;
@@ -626,6 +628,8 @@ impl EbmlElement<MkvSchema> for AudioElement {
 pub(crate) struct VideoElement {
     pub(crate) pixel_width: NonZeroU64,
     pub(crate) pixel_height: NonZeroU64,
+    /// VIPER-PATCH(mkv-block-additions): the track's AlphaMode, 0 when it states none.
+    pub(crate) alpha_mode: u64,
 }
 
 impl EbmlElement<MkvSchema> for VideoElement {
@@ -634,6 +638,8 @@ impl EbmlElement<MkvSchema> for VideoElement {
     fn read<R: ReadEbml>(it: &mut MkvEbmlIterator<R>, hdr: &MkvEbmlElementHeader) -> Result<Self> {
         let mut pixel_width = None;
         let mut pixel_height = None;
+        // VIPER-PATCH(mkv-block-additions): AlphaMode, whose schema default is 0.
+        let mut alpha_mode = 0;
 
         while let Some(child) = it.next_header()? {
             match child.element_type() {
@@ -651,6 +657,8 @@ impl EbmlElement<MkvSchema> for VideoElement {
 
                     pixel_height = Some(val);
                 }
+                // VIPER-PATCH(mkv-block-additions): AlphaMode, read as the schema reads it.
+                MkvElement::AlphaMode => alpha_mode = it.read_u64_default(0)?,
                 other => {
                     // Unexpected child element.
                     log::debug!("ignored {:?} child {:?}", hdr.element_type(), other);
@@ -662,6 +670,8 @@ impl EbmlElement<MkvSchema> for VideoElement {
             pixel_width: pixel_width.ok_or(EbmlError::ElementError("mkv: missing video width"))?,
             pixel_height: pixel_height
                 .ok_or(EbmlError::ElementError("mkv: missing video height"))?,
+            // VIPER-PATCH(mkv-block-additions)
+            alpha_mode,
         })
     }
 }
@@ -1169,6 +1179,8 @@ pub(crate) struct BlockGroupElement {
     pub(crate) duration: Option<TrackTicks>,
     pub(crate) reference_block: Option<i64>,
     pub(crate) discard_padding: Option<SignedMatroskaTicks>,
+    /// VIPER-PATCH(mkv-block-additions): its BlockAdditions' BlockMore elements, in order.
+    pub(crate) additions: Vec<BlockAddition>,
 }
 
 impl EbmlElement<MkvSchema> for BlockGroupElement {
@@ -1179,6 +1191,8 @@ impl EbmlElement<MkvSchema> for BlockGroupElement {
         let mut block_duration = None;
         let mut reference_block = None;
         let mut discard_padding = None;
+        // VIPER-PATCH(mkv-block-additions)
+        let mut additions = Vec::new();
 
         while let Some(child) = it.next_header()? {
             match child.element_type() {
@@ -1198,6 +1212,11 @@ impl EbmlElement<MkvSchema> for BlockGroupElement {
                     // Non-mandatory element. No schema-defined default.
                     reference_block = Some(it.read_i64_no_default()?);
                 }
+                // VIPER-PATCH(mkv-block-additions): every BlockAdditions element's additions.
+                MkvElement::BlockAdditions => {
+                    // Non-mandatory element.
+                    additions.extend(it.read_master_element::<BlockAdditionsElement>()?.additions);
+                }
                 other => {
                     // Unexpected child element.
                     log::debug!("ignored {:?} child {:?}", hdr.element_type(), other);
@@ -1210,7 +1229,75 @@ impl EbmlElement<MkvSchema> for BlockGroupElement {
             duration: block_duration,
             reference_block,
             discard_padding,
+            // VIPER-PATCH(mkv-block-additions)
+            additions,
         })
+    }
+}
+
+/// VIPER-PATCH(mkv-block-additions): a BlockGroup's BlockAdditions. A BlockMore with no
+/// BlockAdditional, or one whose BlockAddID is 0 (Matroska's range is 1 and up), is ignored, as is
+/// any other child; a child running past its parent ends the parent's children, as the iterator
+/// ends any element's.
+#[derive(Debug)]
+pub(crate) struct BlockAdditionsElement {
+    pub(crate) additions: Vec<BlockAddition>,
+}
+
+impl EbmlElement<MkvSchema> for BlockAdditionsElement {
+    const TYPE: MkvElement = MkvElement::BlockAdditions;
+
+    fn read<R: ReadEbml>(it: &mut MkvEbmlIterator<R>, hdr: &MkvEbmlElementHeader) -> Result<Self> {
+        let mut additions = Vec::new();
+
+        while let Some(child) = it.next_header()? {
+            match child.element_type() {
+                MkvElement::BlockMore => {
+                    // Mandatory element, one or more.
+                    if let Some(addition) = it.read_master_element::<BlockMoreElement>()?.0 {
+                        additions.push(addition);
+                    }
+                }
+                other => {
+                    // Unexpected child element.
+                    log::debug!("ignored {:?} child {:?}", hdr.element_type(), other);
+                }
+            }
+        }
+
+        Ok(Self { additions })
+    }
+}
+
+/// VIPER-PATCH(mkv-block-additions): one BlockMore, `None` when it is ignored.
+#[derive(Debug)]
+pub(crate) struct BlockMoreElement(Option<BlockAddition>);
+
+impl EbmlElement<MkvSchema> for BlockMoreElement {
+    const TYPE: MkvElement = MkvElement::BlockMore;
+
+    fn read<R: ReadEbml>(it: &mut MkvEbmlIterator<R>, hdr: &MkvEbmlElementHeader) -> Result<Self> {
+        let mut id = 1;
+        let mut data = None;
+
+        while let Some(child) = it.next_header()? {
+            match child.element_type() {
+                MkvElement::BlockAddId => {
+                    // Mandatory element. Schema-defined default is 1.
+                    id = it.read_u64_default(1)?;
+                }
+                MkvElement::BlockAdditional => {
+                    // Mandatory element. No schema-defined default.
+                    data = Some(it.read_binary()?);
+                }
+                other => {
+                    // Unexpected child element.
+                    log::debug!("ignored {:?} child {:?}", hdr.element_type(), other);
+                }
+            }
+        }
+
+        Ok(Self(data.filter(|_| id != 0).map(|data| BlockAddition { id, data })))
     }
 }
 

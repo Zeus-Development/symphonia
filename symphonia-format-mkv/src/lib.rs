@@ -21,8 +21,12 @@ mod lacing;
 mod schema;
 mod segment;
 mod tags;
+// VIPER-PATCH(mkv-block-additions): the BlockAdditions tests.
+#[cfg(test)]
+mod block_additions_tests;
 
-pub use crate::demuxer::MkvReader;
+// VIPER-PATCH(mkv-block-additions): a block's additions, `MkvReader::block_additions`.
+pub use crate::demuxer::{BlockAddition, MkvReader};
 
 pub mod sub_fields {
     //! Key name constants for sub-fields of MKV tags and chapters.

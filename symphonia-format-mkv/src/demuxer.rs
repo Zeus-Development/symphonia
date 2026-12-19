@@ -496,7 +496,11 @@ impl<'s> MkvReader<'s> {
                         // Cluster timestamp element.
                         match self.current_cluster.as_mut() {
                             Some(cc) => {
-                                cc.timestamp = self.iter.read_u64()?.map(SegmentTicks::from)
+                                // VIPER-PATCH(mkv-empty-cluster-timestamp): an empty
+                                // timestamp is 0, as EBML defines an empty unsigned
+                                // integer, where `None` dropped the cluster's blocks.
+                                let ticks = self.iter.read_u64_no_default()?;
+                                cc.timestamp = Some(SegmentTicks::from(ticks))
                             }
                             _ => log::warn!("expected to have cluster"),
                         }

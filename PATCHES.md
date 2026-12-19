@@ -58,6 +58,7 @@ Branch: viper/symphonia-0.6.1
 | vorbis-residue-class-bound | symphonia-codec-vorbis, `src/residue.rs` | A residue's partition classes are decoded into a slice bounded at the channel's own partitions, where a channel's last classword overwrote the next channel's first classes (libvorbis's 3, 4, 5, 7 and 8 channels below quality 6). Only this file's half of upstream's change: its `symphonia-common` half (more than 8 channels as discrete channels) is not taken | upstream's own fix, `src/residue.rs` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
 | vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |
 | mkv-empty-cluster-timestamp | symphonia-format-mkv, `src/demuxer.rs` | A cluster's `Timestamp` element of zero octets is read as 0, the value EBML (RFC 8794, 7.2) gives an empty unsigned integer, where it was read as none and every block of the cluster was dropped as having no cluster timestamp (WPT's `media/rgb100.webm`, which Chrome plays) | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| opus-head-families | symphonia-common, `src/xiph/audio/opus/mod.rs` | `OpusHead::read` takes channel mapping family 2 (ambisonics, at RFC 8486's channel counts) and family 255 (RFC 7845 5.1.1.3), checking their stream table, with discrete channels, where it refused every family but 0 and 1, so an Ogg Opus file of either family was no media and an MP4 `dOps` box lost its channel count; any other family stays refused | report pending (owner, not yet asked) |
 
 ## Pins
 
@@ -84,3 +85,6 @@ moved the pin:
 - The commit that adds this entry, on `1dbed005eb`: `mkv-empty-cluster-timestamp`,
   with Viper's MEDIA-VP8-1 (Viper issue #5729), the patch, its marker and
   its ledger row in that one commit.
+- The commit that adds this entry, on `7eb1418949`: `opus-head-families`, with
+  Viper's MEDIA-OPUS-1 (Viper issue #5728), Viper's own, its report pending
+  (owner, not yet asked).

@@ -44,6 +44,20 @@ pub struct TrackState {
     pub(crate) track_time_base: TimeBase,
     /// The track's timestamp scale.
     pub(crate) track_timestamp_scale: f64,
+    /// VIPER-PATCH(mkv-block-additions): the video track's AlphaMode, 0 for any other track.
+    alpha_mode: u64,
+}
+
+/// VIPER-PATCH(mkv-block-additions): one BlockMore of a block's BlockAdditions: data the block
+/// carries beside its frames, such as a VP9 or VP8 track's alpha stream (`id` 1 with the track's
+/// AlphaMode 1, Matroska's "BlockAddIDType" 0).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct BlockAddition {
+    /// The BlockAddID: 1 when the BlockMore states none.
+    pub id: u64,
+    /// The BlockAdditional's bytes.
+    pub data: Box<[u8]>,
 }
 
 /// Matroska (MKV) and WebM demultiplexer.
@@ -61,6 +75,8 @@ pub struct MkvReader<'s> {
     cues: Option<CuesElement>,
     current_cluster: Option<ClusterState>,
     frames: VecDeque<Frame>,
+    /// VIPER-PATCH(mkv-block-additions): the additions of the packet `next_packet` last returned.
+    additions: Box<[BlockAddition]>,
 }
 
 #[derive(Copy, Clone, Debug)]
@@ -295,6 +311,8 @@ impl<'s> MkvReader<'s> {
                 codec_delay: track.codec_delay,
                 track_time_base,
                 track_timestamp_scale: track.track_timestamp_scale,
+                // VIPER-PATCH(mkv-block-additions)
+                alpha_mode: track.video.as_ref().map_or(0, |video| video.alpha_mode),
             };
 
             // Create the track.
@@ -339,7 +357,22 @@ impl<'s> MkvReader<'s> {
             cues,
             current_cluster,
             frames: VecDeque::new(),
+            // VIPER-PATCH(mkv-block-additions)
+            additions: Box::default(),
         })
+    }
+
+    /// VIPER-PATCH(mkv-block-additions): the BlockAdditions of the block that held the packet
+    /// `next_packet` last returned, in order (each frame of a laced block carries its block's),
+    /// empty for a SimpleBlock, a block with none, or before the first packet.
+    pub fn block_additions(&self) -> &[BlockAddition] {
+        &self.additions
+    }
+
+    /// VIPER-PATCH(mkv-block-additions): the AlphaMode of track `track_id`'s Video element (0 when
+    /// it states none or the track is not video), `None` for no such track.
+    pub fn alpha_mode(&self, track_id: u32) -> Option<u64> {
+        self.track_states.get(&track_id).map(|state| state.alpha_mode)
     }
 
     fn seek_track_by_ts_forward(&mut self, track_id: u32, ts: Timestamp) -> Result<SeekedTo> {
@@ -521,14 +554,16 @@ impl<'s> MkvReader<'s> {
                         };
 
                         // Get block data and duration.
-                        let (data, duration) = match block_type {
-                            MkvElement::SimpleBlock => (self.iter.read_binary()?, None),
+                        // VIPER-PATCH(mkv-block-additions): and a block group's additions.
+                        let (data, duration, additions) = match block_type {
+                            MkvElement::SimpleBlock => (self.iter.read_binary()?, None, Vec::new()),
                             MkvElement::BlockGroup => {
                                 let group = self.iter.read_master_element::<BlockGroupElement>()?;
-                                (group.data, group.duration)
+                                (group.data, group.duration, group.additions)
                             }
                             _ => unreachable!(),
                         };
+                        let first = self.frames.len();
 
                         // Extract frames.
                         if !extract_frames(
@@ -540,6 +575,15 @@ impl<'s> MkvReader<'s> {
                         )? {
                             warn!("pts for block is too large");
                             return Ok(false);
+                        }
+
+                        // VIPER-PATCH(mkv-block-additions): each of the block's frames carries its
+                        // additions.
+                        if !additions.is_empty() {
+                            let additions: Box<[BlockAddition]> = additions.into();
+                            for frame in self.frames.range_mut(first..) {
+                                frame.additions = additions.clone();
+                            }
                         }
                     }
                     // All other elements.
@@ -638,6 +682,8 @@ impl FormatReader for MkvReader<'_> {
     fn next_packet(&mut self) -> Result<Option<Packet>> {
         loop {
             if let Some(frame) = self.frames.pop_front() {
+                // VIPER-PATCH(mkv-block-additions): the packet's additions, kept until the next.
+                self.additions = frame.additions;
                 return Ok(Some(Packet::new(
                     frame.track_num,
                     frame.pts.into_ts(),

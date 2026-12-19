@@ -58,6 +58,7 @@ Branch: viper/symphonia-0.6.1
 | vorbis-residue-class-bound | symphonia-codec-vorbis, `src/residue.rs` | A residue's partition classes are decoded into a slice bounded at the channel's own partitions, where a channel's last classword overwrote the next channel's first classes (libvorbis's 3, 4, 5, 7 and 8 channels below quality 6). Only this file's half of upstream's change: its `symphonia-common` half (more than 8 channels as discrete channels) is not taken | upstream's own fix, `src/residue.rs` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
 | vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |
 | mkv-empty-cluster-timestamp | symphonia-format-mkv, `src/demuxer.rs` | A cluster's `Timestamp` element of zero octets is read as 0, the value EBML (RFC 8794, 7.2) gives an empty unsigned integer, where it was read as none and every block of the cluster was dropped as having no cluster timestamp (WPT's `media/rgb100.webm`, which Chrome plays) | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| mkv-block-additions | symphonia-format-mkv, `src/segment.rs`, `src/demuxer.rs`, `src/lacing.rs`, `src/lib.rs`, `src/block_additions_tests.rs` | A `BlockGroup`'s `BlockAdditions` are read (each `BlockMore`'s `BlockAddID`, 1 when absent, and `BlockAdditional`; one with no `BlockAdditional` or an ID of 0 is ignored, as is a child running past its parent) and carried on the block's frames, where they were dropped; a track's `Video` `AlphaMode` is read too. New public items only: `BlockAddition`, `MkvReader::block_additions` (the last packet's) and `MkvReader::alpha_mode`, so a VP9 or VP8 track's alpha stream (`BlockAddID` 1 with `AlphaMode` 1) reaches the decoder | report pending (owner, not yet asked): upstream forbids AI-written reports |
 
 ## Pins
 
@@ -81,9 +82,12 @@ moved the pin:
   `607f108ea1` (each cherry-picked, upstream's commit named in the message),
   Viper's own `vorbis-type2-pair-deinterleave` as `c252f2792f`, and the
   markers and ledger rows as `86de1cb424`.
-- The commit that adds this entry, on `1dbed005eb`: `mkv-empty-cluster-timestamp`,
+- `8d2ecf62d8dbba09ba42a1fdd9af10fca3cc7889`, on `1dbed005eb`: `mkv-empty-cluster-timestamp`,
   with Viper's MEDIA-VP8-1 (Viper issue #5729), the patch, its marker and
   its ledger row in that one commit.
+- The commit that adds this entry, on `8d2ecf62d8`: `mkv-block-additions`,
+  with Viper's MEDIA-VP9-ALPHA-1 (Viper issue #6225), the patch, its tests,
+  its markers and its ledger row in that one commit.
 
 ## Morph's line
 
@@ -109,6 +113,11 @@ MEDIA-VP8-1, Viper pull request #6244), the reverts kept: it changes only
 `symphonia-format-mkv` and this ledger, so `symphonia-bundle-mp3`,
 `symphonia-codec-vorbis` and `symphonia-core` are unchanged on this line
 (morph MOR-PIN-BASE-8D2EC-1).
+Re-cut by merging `644c3bbc300bd908cfdd97f02bf9a03cc17ef3d8` (Viper's
+MEDIA-VP9-ALPHA-1, Viper pull request #6225), the reverts kept: it changes only
+`symphonia-format-mkv` and this ledger, so `symphonia-bundle-mp3`,
+`symphonia-codec-vorbis` and `symphonia-core` are unchanged on this line
+(morph MOR-PIN-BASE-MKV-ADDITIONS-1).
 
 | Id | Crate and file | What it changes | Why |
 |---|---|---|---|

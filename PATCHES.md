@@ -59,6 +59,7 @@ Branch: viper/symphonia-0.6.1
 | vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |
 | mkv-empty-cluster-timestamp | symphonia-format-mkv, `src/demuxer.rs` | A cluster's `Timestamp` element of zero octets is read as 0, the value EBML (RFC 8794, 7.2) gives an empty unsigned integer, where it was read as none and every block of the cluster was dropped as having no cluster timestamp (WPT's `media/rgb100.webm`, which Chrome plays) | report pending (owner, not yet asked): upstream forbids AI-written reports |
 | mkv-block-additions | symphonia-format-mkv, `src/segment.rs`, `src/demuxer.rs`, `src/lacing.rs`, `src/lib.rs`, `src/block_additions_tests.rs` | A `BlockGroup`'s `BlockAdditions` are read (each `BlockMore`'s `BlockAddID`, 1 when absent, and `BlockAdditional`; one with no `BlockAdditional` or an ID of 0 is ignored, as is a child running past its parent) and carried on the block's frames, where they were dropped; a track's `Video` `AlphaMode` is read too. New public items only: `BlockAddition`, `MkvReader::block_additions` (the last packet's) and `MkvReader::alpha_mode`, so a VP9 or VP8 track's alpha stream (`BlockAddID` 1 with `AlphaMode` 1) reaches the decoder | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| opus-head-families | symphonia-common, `src/xiph/audio/opus/mod.rs` | `OpusHead::read` takes channel mapping family 2 (ambisonics, at RFC 8486's channel counts) and family 255 (RFC 7845 5.1.1.3), checking their stream table, with discrete channels, where it refused every family but 0 and 1, so an Ogg Opus file of either family was no media and an MP4 `dOps` box lost its channel count; any other family stays refused | report pending (owner, not yet asked) |
 
 ## Pins
 
@@ -85,9 +86,12 @@ moved the pin:
 - `8d2ecf62d8dbba09ba42a1fdd9af10fca3cc7889`, on `1dbed005eb`: `mkv-empty-cluster-timestamp`,
   with Viper's MEDIA-VP8-1 (Viper issue #5729), the patch, its marker and
   its ledger row in that one commit.
-- The commit that adds this entry, on `8d2ecf62d8`: `mkv-block-additions`,
+- `644c3bbc300bd908cfdd97f02bf9a03cc17ef3d8`, on `8d2ecf62d8`: `mkv-block-additions`,
   with Viper's MEDIA-VP9-ALPHA-1 (Viper issue #6225), the patch, its tests,
   its markers and its ledger row in that one commit.
+- The commit that adds this entry, on `1c4c5b3258`: `opus-head-families`, with
+  Viper's MEDIA-OPUS-1 (Viper issue #5728), Viper's own, its report pending
+  (owner, not yet asked).
 
 ## Morph's line
 
@@ -118,6 +122,11 @@ MEDIA-VP9-ALPHA-1, Viper pull request #6225), the reverts kept: it changes only
 `symphonia-format-mkv` and this ledger, so `symphonia-bundle-mp3`,
 `symphonia-codec-vorbis` and `symphonia-core` are unchanged on this line
 (morph MOR-PIN-BASE-MKV-ADDITIONS-1).
+Re-cut by merging `e6b00526ea841ef23928d16bc1f69aba604787b0` (Viper's
+MEDIA-OPUS-1, Viper issue #5728), the reverts kept: it changes only
+`symphonia-common` and this ledger, so `symphonia-bundle-mp3`,
+`symphonia-codec-vorbis` and `symphonia-core` are unchanged on this line
+(morph MOR-PIN-BASE-OPUS-HEAD-1).
 
 | Id | Crate and file | What it changes | Why |
 |---|---|---|---|

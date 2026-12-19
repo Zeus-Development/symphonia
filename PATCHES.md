@@ -57,6 +57,7 @@ Branch: viper/symphonia-0.6.1
 | vorbis-coupling-order | symphonia-codec-vorbis, `src/lib.rs` | Inverse coupling runs from the last coupling step to the first (Vorbis I, 4.3.5), where it ran first to last and garbled a channel that is in more than one step, as libvorbis's 5.1 below quality 5 couples FL/FR, BL/BR, FL/FC, then FL/BL | upstream's own fix: https://github.com/pdeljanov/Symphonia/pull/604, commit 0eac4c55c1eda8844f9ae70dddade05ebecdcfe4 |
 | vorbis-residue-class-bound | symphonia-codec-vorbis, `src/residue.rs` | A residue's partition classes are decoded into a slice bounded at the channel's own partitions, where a channel's last classword overwrote the next channel's first classes (libvorbis's 3, 4, 5, 7 and 8 channels below quality 6). Only this file's half of upstream's change: its `symphonia-common` half (more than 8 channels as discrete channels) is not taken | upstream's own fix, `src/residue.rs` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
 | vorbis-type2-pair-deinterleave | symphonia-codec-vorbis, `src/residue.rs` | A type 2 residue over two channels whose first is not channel 0 is deinterleaved into those two channels, where the second split took the second channel's absolute index on the slice that starts at the first, and so panicked or filled another channel | report pending (owner, own words): upstream forbids AI-written reports |
+| opus-head-families | symphonia-common, `src/xiph/audio/opus/mod.rs` | `OpusHead::read` takes channel mapping family 2 (ambisonics, at RFC 8486's channel counts) and family 255 (RFC 7845 5.1.1.3), checking their stream table, with discrete channels, where it refused every family but 0 and 1, so an Ogg Opus file of either family was no media and an MP4 `dOps` box lost its channel count; any other family stays refused | report pending (owner, not yet asked) |
 
 ## Pins
 
@@ -80,3 +81,6 @@ moved the pin:
   `607f108ea1` (each cherry-picked, upstream's commit named in the message),
   Viper's own `vorbis-type2-pair-deinterleave` as `c252f2792f`, and the
   markers and ledger rows as `86de1cb424`.
+- The commit that adds this entry, on `4762d0693e`: `opus-head-families`, with
+  Viper's MEDIA-OPUS-1 (Viper issue #5728), Viper's own, its report pending
+  (owner, not yet asked).

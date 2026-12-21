@@ -89,3 +89,8 @@ moved the pin:
 - The commit that adds this entry, on `8d2ecf62d8`: `mkv-block-additions`,
   with Viper's MEDIA-VP9-ALPHA-1 (Viper issue #6225), the patch, its tests,
   its markers and its ledger row in that one commit.
+- The commit that adds this entry, on `c612748216`: `vorbis-discrete-channels`, with
+  Viper's MEDIA-VORBIS-OVER-8-CHANNELS-1 (Viper issue #6062). Its commits:
+  the `symphonia-common` half of upstream's #592 as `1053174402` (cherry-picked,
+  upstream's commit named in the message) and the marker and ledger row as
+  `c612748216`.

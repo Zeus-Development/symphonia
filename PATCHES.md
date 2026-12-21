@@ -60,6 +60,8 @@ Branch: viper/symphonia-0.6.1
 | mkv-empty-cluster-timestamp | symphonia-format-mkv, `src/demuxer.rs` | A cluster's `Timestamp` element of zero octets is read as 0, the value EBML (RFC 8794, 7.2) gives an empty unsigned integer, where it was read as none and every block of the cluster was dropped as having no cluster timestamp (WPT's `media/rgb100.webm`, which Chrome plays) | report pending (owner, not yet asked): upstream forbids AI-written reports |
 | mkv-block-additions | symphonia-format-mkv, `src/segment.rs`, `src/demuxer.rs`, `src/lacing.rs`, `src/lib.rs`, `src/block_additions_tests.rs` | A `BlockGroup`'s `BlockAdditions` are read (each `BlockMore`'s `BlockAddID`, 1 when absent, and `BlockAdditional`; one with no `BlockAdditional` or an ID of 0 is ignored, as is a child running past its parent) and carried on the block's frames, where they were dropped; a track's `Video` `AlphaMode` is read too. New public items only: `BlockAddition`, `MkvReader::block_additions` (the last packet's) and `MkvReader::alpha_mode`, so a VP9 or VP8 track's alpha stream (`BlockAddID` 1 with `AlphaMode` 1) reaches the decoder | report pending (owner, not yet asked): upstream forbids AI-written reports |
 | vorbis-discrete-channels | symphonia-common, `src/xiph/audio/vorbis/mod.rs` | A Vorbis stream of more than 8 channels gets `Channels::Discrete` of its channel count, in the stream's order (Vorbis I, 4.3.9: the order above 8 channels is the application's), where it had no channel map and the decoder and the Ogg reader refused it; a stream of 0 channels still has none | upstream's own fix, `symphonia-common` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
+| mp4a-asc-program-config | symphonia-common, `src/mpeg/audio/mod.rs` | An AudioSpecificConfig whose `channelConfiguration` is 0 takes its channels from the program config element its GASpecificConfig then holds (ISO/IEC 14496-3, 1.6.2.1 and Table 4.2), read whole: one channel per front, side and back element, two per channel pair, one per LFE element (1 a mono, 2 a stereo layout, more discrete), where it was refused and with it 288 of ISO/IEC 14496-26's 336 AAC-LC conformance streams, which FFmpeg, and so Chrome, decode | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| aac-program-config-element | symphonia-codec-aac, `src/aac/mod.rs` | A program config element in a raw data block (ID_PCE) is read past, its byte alignment from the block's start, where it refused the packet; the channels stay the configuration's | report pending (owner, not yet asked): upstream forbids AI-written reports |
 
 ## Pins
 
@@ -94,3 +96,6 @@ moved the pin:
   the `symphonia-common` half of upstream's #592 as `1053174402` (cherry-picked,
   upstream's commit named in the message) and the marker and ledger row as
   `c612748216`.
+- The commit that adds this entry, on `29c0a721f3`: `mp4a-asc-program-config` and
+  `aac-program-config-element`, with Viper's MEDIA-H264-AAC-1 (Viper issue #5726), the
+  patches, their markers and their ledger rows in that one commit.

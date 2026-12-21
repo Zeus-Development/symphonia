@@ -173,7 +173,9 @@ impl AacDecoder {
                 }
                 5 => {
                     // ID_PCE
-                    return unsupported_error("aac: program config");
+                    // VIPER-PATCH(aac-program-config-element): an in-band program config element
+                    // is read past; the channels are the configuration's (ISO/IEC 14496-3, 4.4.2.1)
+                    skip_program_config(bs)?;
                 }
                 6 => {
                     // ID_FIL
@@ -301,4 +303,28 @@ impl RegisterableAudioDecoder for AacDecoder {
             &[codec_profile!(CODEC_PROFILE_AAC_LC, "aac-lc", "Low Complexity"),]
         )]
     }
+}
+
+// VIPER-PATCH(aac-program-config-element): a program config element read past (ISO/IEC 14496-3,
+// Table 4.2), after its element ID; its byte alignment is relative to the raw data block's start,
+// the packet's.
+fn skip_program_config<B: ReadBitsLtr>(bs: &mut B) -> Result<()> {
+    // element_instance_tag, object_type and sampling_frequency_index.
+    bs.ignore_bits(10)?;
+    let front = bs.read_bits_leq32(4)?;
+    let side = bs.read_bits_leq32(4)?;
+    let back = bs.read_bits_leq32(4)?;
+    let lfe = bs.read_bits_leq32(2)?;
+    let assoc = bs.read_bits_leq32(3)?;
+    let cc = bs.read_bits_leq32(4)?;
+    for skipped in [4, 4, 3] {
+        if bs.read_bool()? {
+            bs.ignore_bits(skipped)?;
+        }
+    }
+    bs.ignore_bits(5 * (front + side + back) + 4 * (lfe + assoc) + 5 * cc)?;
+    bs.realign();
+    let comment = bs.read_bits_leq32(8)?;
+    bs.ignore_bits(8 * comment)?;
+    Ok(())
 }

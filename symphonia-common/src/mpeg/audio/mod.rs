@@ -287,7 +287,9 @@ impl AudioSpecificConfig {
                 let extension_flag = bs.read_bool()?;
 
                 if asc.channels.is_none() {
-                    return unsupported_error("common (mp4a): program config element");
+                    // VIPER-PATCH(mp4a-asc-program-config): channelConfiguration 0 states the
+                    // channels in a program config element (ISO/IEC 14496-3, 1.6.2.1 and 4.4.1.1).
+                    asc.channels = Some(Self::read_program_config(&mut bs)?);
                 }
 
                 if (asc.object_type == AudioObjectType::Scalable)
@@ -449,6 +451,43 @@ impl AudioSpecificConfig {
             }
         };
         Ok(rate)
+    }
+
+    // VIPER-PATCH(mp4a-asc-program-config): a program config element read whole (ISO/IEC
+    // 14496-3, Table 4.2), its channels counted: each front, side and back element one channel,
+    // or two when it is a channel pair, and each LFE element one. Its byte alignment is relative to
+    // the configuration's start, the buffer's.
+    fn read_program_config<B: ReadBitsLtr>(bs: &mut B) -> Result<Channels> {
+        // element_instance_tag, object_type and sampling_frequency_index.
+        bs.ignore_bits(10)?;
+        let front = bs.read_bits_leq32(4)?;
+        let side = bs.read_bits_leq32(4)?;
+        let back = bs.read_bits_leq32(4)?;
+        let lfe = bs.read_bits_leq32(2)?;
+        let assoc = bs.read_bits_leq32(3)?;
+        let cc = bs.read_bits_leq32(4)?;
+        // The mono and stereo mixdowns' element numbers, and the matrix mixdown's index and
+        // pseudo surround flag.
+        for skipped in [4, 4, 3] {
+            if bs.read_bool()? {
+                bs.ignore_bits(skipped)?;
+            }
+        }
+        let mut count = lfe;
+        for _ in 0..front + side + back {
+            count += if bs.read_bool()? { 2 } else { 1 };
+            bs.ignore_bits(4)?;
+        }
+        bs.ignore_bits(4 * (lfe + assoc) + 5 * cc)?;
+        bs.realign();
+        let comment = bs.read_bits_leq32(8)?;
+        bs.ignore_bits(8 * comment)?;
+        Ok(match count {
+            0 => return decode_error("common (mp4a): a program config element with no channel"),
+            1 => layouts::CHANNEL_LAYOUT_MONO,
+            2 => layouts::CHANNEL_LAYOUT_STEREO,
+            more => Channels::Discrete(more as u16),
+        })
     }
 
     fn read_channel_config<B: ReadBitsLtr>(bs: &mut B) -> Result<Option<Channels>> {

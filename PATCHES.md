@@ -61,6 +61,10 @@ Branch: viper/symphonia-0.6.1
 | mkv-block-additions | symphonia-format-mkv, `src/segment.rs`, `src/demuxer.rs`, `src/lacing.rs`, `src/lib.rs`, `src/block_additions_tests.rs` | A `BlockGroup`'s `BlockAdditions` are read (each `BlockMore`'s `BlockAddID`, 1 when absent, and `BlockAdditional`; one with no `BlockAdditional` or an ID of 0 is ignored, as is a child running past its parent) and carried on the block's frames, where they were dropped; a track's `Video` `AlphaMode` is read too. New public items only: `BlockAddition`, `MkvReader::block_additions` (the last packet's) and `MkvReader::alpha_mode`, so a VP9 or VP8 track's alpha stream (`BlockAddID` 1 with `AlphaMode` 1) reaches the decoder | report pending (owner, not yet asked): upstream forbids AI-written reports |
 | opus-head-families | symphonia-common, `src/xiph/audio/opus/mod.rs` | `OpusHead::read` takes channel mapping family 2 (ambisonics, at RFC 8486's channel counts) and family 255 (RFC 7845 5.1.1.3), checking their stream table, with discrete channels, where it refused every family but 0 and 1, so an Ogg Opus file of either family was no media and an MP4 `dOps` box lost its channel count; any other family stays refused | report pending (owner, not yet asked) |
 | vorbis-discrete-channels | symphonia-common, `src/xiph/audio/vorbis/mod.rs` | A Vorbis stream of more than 8 channels gets `Channels::Discrete` of its channel count, in the stream's order (Vorbis I, 4.3.9: the order above 8 channels is the application's), where it had no channel map and the decoder and the Ogg reader refused it; a stream of 0 channels still has none | upstream's own fix, `symphonia-common` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
+| mp4a-asc-program-config | symphonia-common, `src/mpeg/audio/mod.rs` | An AudioSpecificConfig whose `channelConfiguration` is 0 takes its channels from the program config element its GASpecificConfig then holds (ISO/IEC 14496-3, 1.6.2.1 and Table 4.2), read whole: one channel per front, side and back element, two per channel pair, one per LFE element (1 a mono, 2 a stereo layout, more discrete), where it was refused and with it 288 of ISO/IEC 14496-26's 336 AAC-LC conformance streams, which FFmpeg, and so Chrome, decode | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| aac-program-config-element | symphonia-codec-aac, `src/aac/mod.rs` | A program config element in a raw data block (ID_PCE) is read past, its byte alignment from the block's start, where it refused the packet; the channels stay the configuration's | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| aac-pulse-requantize | symphonia-codec-aac, `src/aac/ics/pulse.rs` | The pulse tool requantizes a coefficient's scaled value divided by its scale factor's gain before adding the pulse (ISO/IEC 14496-3, 4.6.3.3), where it raised the scaled value itself, so every pulse landed at a wrong amplitude: ISO/IEC 14496-26's al04 streams, 0 of 12 within tolerance, all 12 with it | report pending (owner, own words): upstream forbids AI-written reports |
+| aac-element-tags | symphonia-codec-aac, `src/aac/mod.rs` | With a program config element, each single channel, channel pair and LFE element decodes into the channels the element's element_instance_tag has there (ISO/IEC 14496-3, 4.5.2.1), where it took the next channels in stream order, so a stream whose blocks send their elements in changing order mixed its channels: ISO/IEC 14496-26's al17 streams | report pending (owner, own words): upstream forbids AI-written reports |
 
 ## Pins
 
@@ -98,6 +102,15 @@ moved the pin:
   the `symphonia-common` half of upstream's #592 as `0a748044a5` (cherry-picked,
   upstream's commit named in the message) and the marker and ledger row as
   `2d7032f8c1`.
+- The commit that adds this entry, on `c612748216`: `vorbis-discrete-channels`, with
+  Viper's MEDIA-VORBIS-OVER-8-CHANNELS-1 (Viper issue #6062). Its commits:
+  the `symphonia-common` half of upstream's #592 as `1053174402` (cherry-picked,
+  upstream's commit named in the message) and the marker and ledger row as
+  `c612748216`.
+- The commit that adds this entry, on `2ea654b982`: `aac-pulse-requantize` and
+  `aac-element-tags`, with Viper's MEDIA-H264-AAC-1 (Viper issue #5726), on
+  `2ea654b982`, which added `mp4a-asc-program-config` and `aac-program-config-element`
+  (on `29c0a721f3`), each commit with its patches, markers and ledger rows.
 
 ## Morph's line
 
@@ -138,6 +151,14 @@ MEDIA-VORBIS-OVER-8-CHANNELS-1, Viper issue #6062), the reverts kept: it changes
 `symphonia-common` and this ledger, so `symphonia-bundle-mp3`,
 `symphonia-codec-vorbis` and `symphonia-core` are unchanged on this line
 (morph MOR-PIN-BASE-VORBIS-DISCRETE-1).
+Re-cut by merging `96c3ddde22be9efc1b7897e33dd7565a1e7f4f3e` (Viper's
+MEDIA-H264-AAC-1, Viper issue #5726), which holds `29c0a721f392f7e5ec378ece18d2dcc2ccdcba8e`
+(Viper's MEDIA-VORBIS-OVER-8-CHANNELS-1, Viper issue #6062, re-based on `644c3bbc30`),
+the reverts kept: it changes only `symphonia-common`, `symphonia-codec-aac` and this
+ledger, so `symphonia-bundle-mp3`, `symphonia-codec-vorbis` and `symphonia-core` are
+unchanged on this line (morph MOR-PIN-BASE-VORBIS-DISCRETE-1). `db393201ecf6`,
+merged before it, was #6062's first cut, which Viper never pins; its
+`vorbis-discrete-channels` change is byte for byte `1053174402`'s.
 
 | Id | Crate and file | What it changes | Why |
 |---|---|---|---|

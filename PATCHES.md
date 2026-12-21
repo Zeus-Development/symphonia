@@ -62,6 +62,8 @@ Branch: viper/symphonia-0.6.1
 | vorbis-discrete-channels | symphonia-common, `src/xiph/audio/vorbis/mod.rs` | A Vorbis stream of more than 8 channels gets `Channels::Discrete` of its channel count, in the stream's order (Vorbis I, 4.3.9: the order above 8 channels is the application's), where it had no channel map and the decoder and the Ogg reader refused it; a stream of 0 channels still has none | upstream's own fix, `symphonia-common` half: https://github.com/pdeljanov/Symphonia/pull/592, commit d94a51f08ca4f0ba7d13110e4bb53759b8210f06 |
 | mp4a-asc-program-config | symphonia-common, `src/mpeg/audio/mod.rs` | An AudioSpecificConfig whose `channelConfiguration` is 0 takes its channels from the program config element its GASpecificConfig then holds (ISO/IEC 14496-3, 1.6.2.1 and Table 4.2), read whole: one channel per front, side and back element, two per channel pair, one per LFE element (1 a mono, 2 a stereo layout, more discrete), where it was refused and with it 288 of ISO/IEC 14496-26's 336 AAC-LC conformance streams, which FFmpeg, and so Chrome, decode | report pending (owner, not yet asked): upstream forbids AI-written reports |
 | aac-program-config-element | symphonia-codec-aac, `src/aac/mod.rs` | A program config element in a raw data block (ID_PCE) is read past, its byte alignment from the block's start, where it refused the packet; the channels stay the configuration's | report pending (owner, not yet asked): upstream forbids AI-written reports |
+| aac-pulse-requantize | symphonia-codec-aac, `src/aac/ics/pulse.rs` | The pulse tool requantizes a coefficient's scaled value divided by its scale factor's gain before adding the pulse (ISO/IEC 14496-3, 4.6.3.3), where it raised the scaled value itself, so every pulse landed at a wrong amplitude: ISO/IEC 14496-26's al04 streams, 0 of 12 within tolerance, all 12 with it | report pending (owner, own words): upstream forbids AI-written reports |
+| aac-element-tags | symphonia-codec-aac, `src/aac/mod.rs` | With a program config element, each single channel, channel pair and LFE element decodes into the channels the element's element_instance_tag has there (ISO/IEC 14496-3, 4.5.2.1), where it took the next channels in stream order, so a stream whose blocks send their elements in changing order mixed its channels: ISO/IEC 14496-26's al17 streams | report pending (owner, own words): upstream forbids AI-written reports |
 
 ## Pins
 
@@ -96,6 +98,7 @@ moved the pin:
   the `symphonia-common` half of upstream's #592 as `1053174402` (cherry-picked,
   upstream's commit named in the message) and the marker and ledger row as
   `c612748216`.
-- The commit that adds this entry, on `29c0a721f3`: `mp4a-asc-program-config` and
-  `aac-program-config-element`, with Viper's MEDIA-H264-AAC-1 (Viper issue #5726), the
-  patches, their markers and their ledger rows in that one commit.
+- The commit that adds this entry, on `2ea654b982`: `aac-pulse-requantize` and
+  `aac-element-tags`, with Viper's MEDIA-H264-AAC-1 (Viper issue #5726), on
+  `2ea654b982`, which added `mp4a-asc-program-config` and `aac-program-config-element`
+  (on `29c0a721f3`), each commit with its patches, markers and ledger rows.

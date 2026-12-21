@@ -27,7 +27,9 @@ fn requant(val: f32, scale: f32) -> f32 {
         return 0.0;
     }
     let bval = val / scale;
-    if bval >= 0.0 { val.powf(3.0 / 4.0) } else { -((-val).powf(3.0 / 4.0)) }
+    // VIPER-PATCH(aac-pulse-requantize): the quantized value is the scaled one's, val / scale,
+    // raised to 3/4 (ISO/IEC 14496-3, 4.6.3.3); it took val, scale and all.
+    if bval >= 0.0 { bval.powf(3.0 / 4.0) } else { -((-bval).powf(3.0 / 4.0)) }
 }
 
 #[derive(Clone, Copy)]

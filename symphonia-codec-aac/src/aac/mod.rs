@@ -19,7 +19,7 @@ use symphonia_core::codecs::audio::well_known::CODEC_ID_AAC;
 use symphonia_core::codecs::audio::{AudioCodecParameters, AudioDecoderOptions};
 use symphonia_core::codecs::audio::{AudioDecoder, FinalizeResult};
 use symphonia_core::codecs::registry::{RegisterableAudioDecoder, SupportedAudioCodec};
-use symphonia_core::errors::{Result, unsupported_error};
+use symphonia_core::errors::{Result, decode_error, unsupported_error};
 use symphonia_core::io::{BitReaderLtr, FiniteBitStream, ReadBitsLtr};
 use symphonia_core::packet::PacketRef;
 use symphonia_core::{codec_profile, support_audio_codec};
@@ -47,6 +47,9 @@ pub struct AacDecoder {
     sbinfo: GASubbandInfo,
     params: AudioCodecParameters,
     buf: AudioBuffer<f32>,
+    // VIPER-PATCH(aac-element-tags): the program config element's channel elements in channel
+    // order, as (element ID, element_instance_tag); empty for a channelConfiguration above 0.
+    layout: Vec<(u32, u32)>,
 }
 
 impl AacDecoder {
@@ -105,7 +108,17 @@ impl AacDecoder {
 
         let buf = AudioBuffer::new(AudioSpec::new(asc.sample_rate, channels), asc.samples);
 
-        Ok(AacDecoder { asc, pairs: Vec::new(), dsp: dsp::Dsp::new(), sbinfo, params, buf })
+        // VIPER-PATCH(aac-element-tags): with a program config element, its elements have their
+        // channels from the start, whatever order a raw data block sends them in.
+        let layout = params.extra_data.as_deref().and_then(program_config_layout).unwrap_or_default();
+        let mut pairs = Vec::new();
+        let mut channel = 0;
+        for &(id, _) in &layout {
+            pairs.push(cpe::ChannelPair::new(id == 1, channel, sbinfo));
+            channel += if id == 1 { 2 } else { 1 };
+        }
+
+        Ok(AacDecoder { asc, pairs, dsp: dsp::Dsp::new(), sbinfo, params, buf, layout })
     }
 
     fn set_pair(&mut self, pair_no: usize, channel: usize, pair: bool) -> Result<()> {
@@ -123,26 +136,46 @@ impl AacDecoder {
         Ok(())
     }
 
+    // VIPER-PATCH(aac-element-tags): the channel pair element `id` with `tag` decodes into: the
+    // program config element's slot of that element (ISO/IEC 14496-3, 4.5.2.1), else the next one
+    // in stream order, the channel configuration's.
+    fn slot(&mut self, id: u32, tag: u32, next: (usize, usize)) -> Result<usize> {
+        if self.layout.is_empty() {
+            self.set_pair(next.0, next.1, id == 1)?;
+            return Ok(next.0);
+        }
+        match self.layout.iter().position(|&element| element == (id, tag)) {
+            Some(slot) => Ok(slot),
+            None => decode_error("aac: an element the program config element does not name"),
+        }
+    }
+
     fn decode_ga<B: ReadBitsLtr + FiniteBitStream>(&mut self, bs: &mut B) -> Result<()> {
         let mut cur_pair = 0;
         let mut cur_ch = 0;
+        // VIPER-PATCH(aac-element-tags): the slots this raw data block decoded.
+        let mut decoded = Vec::new();
         while bs.bits_left() > 3 {
             let id = bs.read_bits_leq32(3)?;
 
             match id {
                 0 => {
                     // ID_SCE
-                    let _tag = bs.read_bits_leq32(4)?;
-                    self.set_pair(cur_pair, cur_ch, false)?;
-                    self.pairs[cur_pair].decode_ga_sce(bs, self.asc.object_type)?;
+                    // VIPER-PATCH(aac-element-tags): its slot by its tag
+                    let tag = bs.read_bits_leq32(4)?;
+                    let slot = self.slot(id, tag, (cur_pair, cur_ch))?;
+                    self.pairs[slot].decode_ga_sce(bs, self.asc.object_type)?;
+                    decoded.push(slot);
                     cur_pair += 1;
                     cur_ch += 1;
                 }
                 1 => {
                     // ID_CPE
-                    let _tag = bs.read_bits_leq32(4)?;
-                    self.set_pair(cur_pair, cur_ch, true)?;
-                    self.pairs[cur_pair].decode_ga_cpe(bs, self.asc.object_type)?;
+                    // VIPER-PATCH(aac-element-tags): its slot by its tag
+                    let tag = bs.read_bits_leq32(4)?;
+                    let slot = self.slot(id, tag, (cur_pair, cur_ch))?;
+                    self.pairs[slot].decode_ga_cpe(bs, self.asc.object_type)?;
+                    decoded.push(slot);
                     cur_pair += 1;
                     cur_ch += 2;
                 }
@@ -152,9 +185,11 @@ impl AacDecoder {
                 }
                 3 => {
                     // ID_LFE
-                    let _tag = bs.read_bits_leq32(4)?;
-                    self.set_pair(cur_pair, cur_ch, false)?;
-                    self.pairs[cur_pair].decode_ga_sce(bs, self.asc.object_type)?;
+                    // VIPER-PATCH(aac-element-tags): its slot by its tag
+                    let tag = bs.read_bits_leq32(4)?;
+                    let slot = self.slot(id, tag, (cur_pair, cur_ch))?;
+                    self.pairs[slot].decode_ga_sce(bs, self.asc.object_type)?;
+                    decoded.push(slot);
                     cur_pair += 1;
                     cur_ch += 1;
                 }
@@ -217,7 +252,10 @@ impl AacDecoder {
             };
         }
         let rate_idx = GASubbandInfo::find_idx(self.asc.sample_rate);
-        for pair in 0..cur_pair {
+        // VIPER-PATCH(aac-element-tags): each slot decoded, once.
+        decoded.sort_unstable();
+        decoded.dedup();
+        for pair in decoded {
             self.pairs[pair].synth_audio(&mut self.dsp, &mut self.buf, rate_idx);
         }
         Ok(())
@@ -309,6 +347,12 @@ impl RegisterableAudioDecoder for AacDecoder {
 // Table 4.2), after its element ID; its byte alignment is relative to the raw data block's start,
 // the packet's.
 fn skip_program_config<B: ReadBitsLtr>(bs: &mut B) -> Result<()> {
+    read_program_config(bs).map(|_| ())
+}
+
+// VIPER-PATCH(aac-element-tags): a program config element read whole, its channel elements in
+// channel order (front, side, back, then LFE) as (element ID, element_instance_tag).
+fn read_program_config<B: ReadBitsLtr>(bs: &mut B) -> Result<Vec<(u32, u32)>> {
     // element_instance_tag, object_type and sampling_frequency_index.
     bs.ignore_bits(10)?;
     let front = bs.read_bits_leq32(4)?;
@@ -322,9 +366,41 @@ fn skip_program_config<B: ReadBitsLtr>(bs: &mut B) -> Result<()> {
             bs.ignore_bits(skipped)?;
         }
     }
-    bs.ignore_bits(5 * (front + side + back) + 4 * (lfe + assoc) + 5 * cc)?;
+    let mut layout = Vec::new();
+    for _ in 0..front + side + back {
+        let id = u32::from(bs.read_bool()?);
+        layout.push((id, bs.read_bits_leq32(4)?));
+    }
+    for _ in 0..lfe {
+        layout.push((3, bs.read_bits_leq32(4)?));
+    }
+    bs.ignore_bits(4 * assoc + 5 * cc)?;
     bs.realign();
     let comment = bs.read_bits_leq32(8)?;
     bs.ignore_bits(8 * comment)?;
-    Ok(())
+    Ok(layout)
+}
+
+// VIPER-PATCH(aac-element-tags): the program config element's channel elements of an AAC-LC
+// AudioSpecificConfig whose channelConfiguration is 0 (ISO/IEC 14496-3, 1.6.2.1 and 4.4.1),
+// `None` for any other configuration.
+fn program_config_layout(asc: &[u8]) -> Option<Vec<(u32, u32)>> {
+    let mut bs = BitReaderLtr::new(asc);
+    let object_type = bs.read_bits_leq32(5).ok()?;
+    if object_type != 2 {
+        return None;
+    }
+    if bs.read_bits_leq32(4).ok()? == 15 {
+        bs.ignore_bits(24).ok()?;
+    }
+    if bs.read_bits_leq32(4).ok()? != 0 {
+        return None;
+    }
+    // GASpecificConfig: frameLengthFlag, dependsOnCoreCoder (and coreCoderDelay), extensionFlag.
+    bs.ignore_bits(1).ok()?;
+    if bs.read_bool().ok()? {
+        bs.ignore_bits(14).ok()?;
+    }
+    bs.ignore_bits(1).ok()?;
+    read_program_config(&mut bs).ok()
 }

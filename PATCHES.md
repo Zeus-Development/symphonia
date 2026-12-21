@@ -93,3 +93,8 @@ moved the pin:
 - The commit that adds this entry, on `1c4c5b3258`: `opus-head-families`, with
   Viper's MEDIA-OPUS-1 (Viper issue #5728), Viper's own, its report pending
   (owner, not yet asked).
+- The commit that adds this entry, on `2d7032f8c1`: `vorbis-discrete-channels`, with
+  Viper's MEDIA-VORBIS-OVER-8-CHANNELS-1 (Viper issue #6062). Its commits:
+  the `symphonia-common` half of upstream's #592 as `0a748044a5` (cherry-picked,
+  upstream's commit named in the message) and the marker and ledger row as
+  `2d7032f8c1`.

@@ -59,6 +59,21 @@ impl OpusHead {
         // The next byte indicates the channel mapping. Most of these values are reserved.
         let channel_mapping = reader.read_byte()?;
 
+        // VIPER-PATCH(opus-head-families): ambisonics (family 2, RFC 8486 3.1), at
+        // its channel counts, and family 255 (RFC 7845 5.1.1.3) carry a stream table
+        // as family 1 does, but no defined speaker positions: their channels are
+        // discrete. Any other family stays refused below.
+        if channel_mapping == 255 || (channel_mapping == 2 && is_ambisonic(channel_count)) {
+            read_stream_table(reader, channel_count)?;
+            return Ok(Self {
+                version,
+                channels: Channels::Discrete(u16::from(channel_count)),
+                gain,
+                original_sample_rate,
+                pre_skip,
+            });
+        }
+
         let positions = match channel_mapping {
             // RTP Mapping
             0 if channel_count == 1 => Position::FRONT_LEFT,
@@ -122,4 +137,32 @@ impl OpusHead {
             pre_skip,
         })
     }
+}
+
+/// VIPER-PATCH(opus-head-families): whether family 2 takes `channels`: an
+/// ambisonic order's (1 + n)² channels, with 2 more of non-diegetic stereo or
+/// without (RFC 8486 3.1).
+fn is_ambisonic(channels: u8) -> bool {
+    (1..=15u16).any(|order| {
+        let square = order * order;
+        u16::from(channels) == square || u16::from(channels) == square + 2
+    })
+}
+
+/// VIPER-PATCH(opus-head-families): reads and checks a stream table (RFC 7845
+/// 5.1.1.2): at least one stream, no more coupled streams than streams, and each
+/// of the `channels` entries a decoded channel or 255 (silence).
+fn read_stream_table<B: ReadBytes>(reader: &mut B, channels: u8) -> Result<()> {
+    let streams = u16::from(reader.read_byte()?);
+    let coupled = u16::from(reader.read_byte()?);
+    if streams == 0 || coupled > streams || streams + coupled > 255 {
+        return decode_error("common (opus): invalid stream counts");
+    }
+    for _ in 0..channels {
+        let index = u16::from(reader.read_byte()?);
+        if index != 255 && index >= streams + coupled {
+            return decode_error("common (opus): invalid channel mapping");
+        }
+    }
+    Ok(())
 }

@@ -64,6 +64,7 @@ Branch: viper/symphonia-0.6.1
 | aac-program-config-element | symphonia-codec-aac, `src/aac/mod.rs` | A program config element in a raw data block (ID_PCE) is read past, its byte alignment from the block's start, where it refused the packet; the channels stay the configuration's | report pending (owner, not yet asked): upstream forbids AI-written reports |
 | aac-pulse-requantize | symphonia-codec-aac, `src/aac/ics/pulse.rs` | The pulse tool requantizes a coefficient's scaled value divided by its scale factor's gain before adding the pulse (ISO/IEC 14496-3, 4.6.3.3), where it raised the scaled value itself, so every pulse landed at a wrong amplitude: ISO/IEC 14496-26's al04 streams, 0 of 12 within tolerance, all 12 with it | report pending (owner, own words): upstream forbids AI-written reports |
 | aac-element-tags | symphonia-codec-aac, `src/aac/mod.rs` | With a program config element, each single channel, channel pair and LFE element decodes into the channels the element's element_instance_tag has there (ISO/IEC 14496-3, 4.5.2.1), where it took the next channels in stream order, so a stream whose blocks send their elements in changing order mixed its channels: ISO/IEC 14496-26's al17 streams | report pending (owner, own words): upstream forbids AI-written reports |
+| opus-head-families | symphonia-common, `src/xiph/audio/opus/mod.rs` | `OpusHead::read` takes channel mapping family 2 (ambisonics, at RFC 8486's channel counts) and family 255 (RFC 7845 5.1.1.3), checking their stream table, with discrete channels, where it refused every family but 0 and 1, so an Ogg Opus file of either family was no media and an MP4 `dOps` box lost its channel count; any other family stays refused | report pending (owner, not yet asked) |
 
 ## Pins
 
@@ -90,7 +91,7 @@ moved the pin:
 - `8d2ecf62d8dbba09ba42a1fdd9af10fca3cc7889`, on `1dbed005eb`: `mkv-empty-cluster-timestamp`,
   with Viper's MEDIA-VP8-1 (Viper issue #5729), the patch, its marker and
   its ledger row in that one commit.
-- The commit that adds this entry, on `8d2ecf62d8`: `mkv-block-additions`,
+- `644c3bbc300bd908cfdd97f02bf9a03cc17ef3d8`, on `8d2ecf62d8`: `mkv-block-additions`,
   with Viper's MEDIA-VP9-ALPHA-1 (Viper issue #6225), the patch, its tests,
   its markers and its ledger row in that one commit.
 - The commit that adds this entry, on `c612748216`: `vorbis-discrete-channels`, with
@@ -102,3 +103,7 @@ moved the pin:
   `aac-element-tags`, with Viper's MEDIA-H264-AAC-1 (Viper issue #5726), on
   `2ea654b982`, which added `mp4a-asc-program-config` and `aac-program-config-element`
   (on `29c0a721f3`), each commit with its patches, markers and ledger rows.
+- `e6b00526ea841ef23928d16bc1f69aba604787b0`, on `1c4c5b3258` (which is on
+  `644c3bbc30`): `opus-head-families`, with Viper's MEDIA-OPUS-1 (Viper issue
+  #5728), Viper's own, its report pending (owner, not yet asked). The merge
+  commit that joins it to this branch adds no change of its own.
